@@ -38,9 +38,9 @@ const MAPS = [
     { kind: 'mtable', x: -12.05, z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'mtable', x: 12.05,  z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'urn',   x: 12.4,  z: -7.9, w: 1.2, d: 1.2, h: 1.5 },
-    { kind: 'tree', x: -12.5, z: -8,   w: 1,   d: 1,   h: 2.6 },
-    { kind: 'tree', x: -12.5, z: 8,    w: 1,   d: 1,   h: 2.6 },
-    { kind: 'tree', x: 12.5,  z: 8,    w: 1,   d: 1,   h: 2.6 } ] },
+    { kind: 'tree', x: -12.2, z: -7.7, w: 1.6, d: 1.6, h: 2.6 },
+    { kind: 'tree', x: -12.2, z: 7.7, w: 1.6, d: 1.6, h: 2.6 },
+    { kind: 'tree', x: 12.2,  z: 7.7, w: 1.6, d: 1.6, h: 2.6 } ] },
   // 3) rooftop: a raised sun deck in the NE corner. Walk up the ramp; from the deck you can DASH down over the low ledge to escape (pastries can't jump, and nobody climbs up except by the ramp)
   { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], grates: [[-6.8, -5], [-3.2, 5.3], [7, -5.2], [2.2, -4.6]], vent: { x: 7.9, z: -3.3 },
     deck: { x0: 3.85, x1: 10, z0: -7, z1: -3.15, h: 0.9, ramp: { x0: 6.0, x1: 10, z1: 0 } }, obs: [
@@ -257,8 +257,8 @@ poster.position.set(-7.4, 2.15, -HALF_Z + 0.06); poster.rotation.z = 0.03; g.add
 let snowPts = null, snowVel = null;
 function buildConference(g) { // Christmas Party: a snowy yard at night, lit by fairy lights
   const snow = tiled(canvasTex(512, 512, (c, w, h) => {
-    c.fillStyle = '#e6edf8'; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { c.fillStyle = Math.random() < 0.55 ? `rgba(255,255,255,${Math.random() * 0.5})` : `rgba(150,175,215,${Math.random() * 0.18})`; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 2, 2); }
+    c.fillStyle = '#8fa3c4'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { c.fillStyle = Math.random() < 0.5 ? `rgba(235,242,255,${Math.random() * 0.35})` : `rgba(60,80,120,${Math.random() * 0.22})`; c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 2, 2); }
     for (let i = 0; i < 90; i++) { c.fillStyle = '#fff'; c.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
   }), HALF_X, HALF_Z);
   const hedge = tiled(canvasTex(256, 256, (c, w, h) => {
@@ -266,7 +266,7 @@ function buildConference(g) { // Christmas Party: a snowy yard at night, lit by 
     for (let i = 0; i < 900; i++) { c.fillStyle = Math.random() < 0.5 ? 'rgba(10,40,26,.55)' : 'rgba(46,120,70,.4)'; c.beginPath(); c.arc(Math.random() * w, Math.random() * h, 3 + Math.random() * 9, 0, 7); c.fill(); }
     for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(255,255,255,${0.35 + Math.random() * 0.5})`; c.fillRect(Math.random() * w, Math.random() * h * (0.5 + Math.random()), 2 + Math.random() * 3, 2 + Math.random() * 2); }
   }), HALF_X * 2 / 4, 1);
-  shell(g, { floor: snow, wall: hedge, slab: 0xcdd7e8, side: 0xf1f6ff, rough: 0.95, sideH: 0.9 });
+  shell(g, { floor: snow, wall: hedge, slab: 0x5f7298, side: 0xdfe8f7, rough: 0.95, sideH: 0.9 });
   // a row of big spruces behind the hedge
   for (let i = 0, x = -HALF_X + 0.5; x < HALF_X; i++, x += 4.2) {
     const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6 }); const k = 2.2 + (i % 3) * 0.35;
@@ -416,9 +416,10 @@ function buildObstacle(o) {
     g.add(plateWithCrumbs(0.3, o.h, 0), cup(-1.2, o.h, -0.05), cup(1.7, o.h, 0.05), cup(-2.5, o.h, 0.25));
   } else if (o.kind === 'mtable') { // christmas market table: red cloth, snow on the edges, glögg and gingerbread
     const cloth = new THREE.Mesh(new RoundedBoxGeometry(o.w, o.h - 0.05, o.d, 3, 0.05), M(0xb3202e, 0.85)); cloth.position.y = (o.h - 0.05) / 2;
-    const trim = new THREE.Mesh(new RoundedBoxGeometry(o.w + 0.04, 0.12, o.d + 0.04, 3, 0.03), M(0xf4f8ff, 0.9)); trim.position.y = o.h - 0.14;
-    const top = new THREE.Mesh(new RoundedBoxGeometry(o.w + 0.1, 0.1, o.d + 0.1, 3, 0.05), M(0xf4f8ff, 0.9)); top.position.y = o.h;
-    g.add(cloth, trim, top);
+    const trim = new THREE.Mesh(new RoundedBoxGeometry(o.w + 0.04, 0.1, o.d + 0.04, 3, 0.03), M(0xe8b53c, 0.5, 0.4)); trim.position.y = o.h - 0.16;
+    const top = new THREE.Mesh(new RoundedBoxGeometry(o.w + 0.1, 0.1, o.d + 0.1, 3, 0.05), M(0x6b4a2e, 0.6)); top.position.y = o.h;
+    const sn = new THREE.Mesh(new RoundedBoxGeometry(o.w * 0.35, 0.05, o.d * 0.8, 2, 0.02), M(0xf4f8ff, 0.9)); sn.position.set(o.w * 0.3, o.h + 0.07, 0);
+    g.add(cloth, trim, top, sn);
     for (let i = 0; i < 9; i++) g.add(bulb(-o.d / 2 + 0.3 + i * (o.d - 0.6) / 8, o.h - 0.3, o.w / 2 + 0.03, i, 0.06));
     for (const [x, z] of [[-1.6, 0.2], [-0.2, -0.3], [1.5, 0.3]]) { const gb = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.05, 0.22, 2, 0.02), M(0x8a5a2c, 0.8)); gb.position.set(x, o.h + 0.08, z); g.add(gb); }
     g.add(plateWithCrumbs(0.3, o.h + 0.05, 0), cup(-1.2, o.h + 0.05, -0.05), cup(1.7, o.h + 0.05, 0.05), cup(-2.5, o.h + 0.05, 0.25));
