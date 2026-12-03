@@ -73,7 +73,7 @@ second to each). For hundreds, shard into several rooms (`?room=`) rather than o
 - To reset the list: `npx wrangler kv key delete top --binding SCORES --remote`
 ## Maps and characters
 
-- Three maps: **Office Kitchen**, **Christmas Party** (the big conference room, decked out) and **Rooftop Terrace**. Pick one for solo on the menu; the multiplayer arena rotates through them, one per round. Map data (obstacles, cart lane, steam vent) lives in `MAPS` in `public/main.js` and in `worker/src/index.js`. Keep both lists in sync.
+- Three maps: **Office Kitchen**, **Christmas Party** (a snowy market yard with a frozen pond in the middle) and **Rooftop Terrace**. Pick one for solo on the menu; the multiplayer arena rotates through them, one per round. Map data (obstacles, cart lane, steam vent) lives in `MAPS` in `public/main.js` and in `worker/src/index.js`. Keep both lists in sync.
 - Character customisation (shirt colour + hat) is stored in `localStorage` and sent to the arena on join, so other players see it.
 
 ### Pastry pathfinding and layout checks
