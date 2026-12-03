@@ -9,7 +9,7 @@ const MAPS = [
   { name: 'Office Kitchen', cartZ: 1.4, lanes: [1.4, -3.7], vent: { x: 7.3, z: -4.2 }, obs: [
     { x: -7, z: -6.2, w: 6, d: 1.6 }, { x: 9.3, z: -6.3, w: 1.4, d: 1.4 }, { x: -4.5, z: -1.2, w: 3.2, d: 1.6 }, { x: 5.5, z: 3.4, w: 3, d: 1.6 },
     { x: 0, z: -6.5, w: 1, d: 1 }, { x: 1.3, z: -6.5, w: 1, d: 1 }, { x: 2.6, z: -6.5, w: 1, d: 1 } ] },
-  { name: 'Conference Room', hx: 13, hz: 8.5, cartZ: -6, lanes: [-6, 6], vent: { x: 8.2, z: -4.8 }, obs: [
+  { name: 'Christmas Party', hx: 13, hz: 8.5, cartZ: -6, lanes: [-6, 6], vent: { x: 8.2, z: -4.8 }, obs: [
     { x: -4.2, z: 0, w: 1.9, d: 6.2 }, { x: 4.2, z: 0, w: 1.9, d: 6.2 }, { x: -12.05, z: 0, w: 1.9, d: 6.2 }, { x: 12.05, z: 0, w: 1.9, d: 6.2 },
     { x: 12.4, z: -7.9, w: 1.2, d: 1.2 }, { x: -12.5, z: -8, w: 1, d: 1 }, { x: -12.5, z: 8, w: 1, d: 1 }, { x: 12.5, z: 8, w: 1, d: 1 } ] },
   { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [

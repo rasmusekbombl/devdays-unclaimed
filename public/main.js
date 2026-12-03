@@ -32,15 +32,15 @@ const MAPS = [
     { kind: 'stool',   x: 1.3,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
     { kind: 'stool',   x: 2.6,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 } ] },
   // 2) boardroom (the big one, 26 x 17): two long tables hug the side walls, two more flank a wide central aisle
-  { name: 'Conference Room', hx: 13, hz: 8.5, cartZ: -6, lanes: [-6, 6], grates: [[-8.1, -4.2], [8.1, 4.2], [0, -7], [0, 7]], vent: { x: 8.2, z: -4.8 }, obs: [
+  { name: 'Christmas Party', hx: 13, hz: 8.5, cartZ: -6, lanes: [-6, 6], grates: [[-8.1, -4.2], [8.1, 4.2], [0, -7], [0, 7]], vent: { x: 8.2, z: -4.8 }, obs: [
     { kind: 'conftable', x: -4.2,  z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'conftable', x: 4.2,   z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'conftable', x: -12.05, z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'conftable', x: 12.05,  z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'urn',   x: 12.4,  z: -7.9, w: 1.2, d: 1.2, h: 1.5 },
-    { kind: 'plant', x: -12.5, z: -8,   w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: -12.5, z: 8,    w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: 12.5,  z: 8,    w: 1,   d: 1,   h: 1.6 } ] },
+    { kind: 'tree', x: -12.5, z: -8,   w: 1,   d: 1,   h: 2.6 },
+    { kind: 'tree', x: -12.5, z: 8,    w: 1,   d: 1,   h: 2.6 },
+    { kind: 'tree', x: 12.5,  z: 8,    w: 1,   d: 1,   h: 2.6 } ] },
   // 3) rooftop: a raised sun deck in the NE corner. Walk up the ramp; from the deck you can DASH down over the low ledge to escape (pastries can't jump, and nobody climbs up except by the ramp)
   { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], grates: [[-6.8, -5], [-3.2, 5.3], [7, -5.2], [2.2, -4.6]], vent: { x: 7.9, z: -3.3 },
     deck: { x0: 3.85, x1: 10, z0: -7, z1: -3.15, h: 0.9, ramp: { x0: 6.0, x1: 10, z1: 0 } }, obs: [
@@ -68,7 +68,7 @@ function heightAt(x, z) {
 // light + sky colours per map
 const THEMES = [
   { bg: 0x140b08, hemi: [0xffe9c8, 0x5a3a2a, 0.35], key: [0xfff0d8, 1.0], neon: 0xff3d9a, wl: [0xffa24a, 30, 7, 2.4, -5.5] },
-  { bg: 0x0d1118, hemi: [0xe8f0ff, 0x4a5570, 0.95], key: [0xeef4ff, 1.6], neon: 0x6fa8ff, wl: [0x7fb0ff, 24, -7, 2.4, -5.5] },
+  { bg: 0x120a0d, hemi: [0xffe6d0, 0x6a2a30, 0.95], key: [0xfff0e0, 1.5], neon: 0xff3d4a, wl: [0xffb060, 26, -7, 2.4, -5.5] },
   { bg: 0x070b1c, hemi: [0xb9c8ff, 0x2c3358, 0.9],  key: [0xb9c8ff, 1.25], neon: 0xff3d9a, wl: [0xffc27a, 50, 0, 3.2, -4.2] },
 ];
 const TYPES = {
@@ -256,24 +256,24 @@ poster.position.set(-7.4, 2.15, -HALF_Z + 0.06); poster.rotation.z = 0.03; g.add
 
 function buildConference(g) {
   const carpet = tiled(canvasTex(512, 512, (c, w, h) => {
-    c.fillStyle = '#3b4659'; c.fillRect(0, 0, w, h); c.fillStyle = '#343e51'; c.fillRect(0, 0, 256, 256); c.fillRect(256, 256, 256, 256);
+    c.fillStyle = '#285a40'; c.fillRect(0, 0, w, h); c.fillStyle = '#21503a'; c.fillRect(0, 0, 256, 256); c.fillRect(256, 256, 256, 256);
     for (let i = 0; i < 12000; i++) { c.fillStyle = Math.random() < 0.5 ? `rgba(255,255,255,${Math.random() * 0.05})` : `rgba(0,0,0,${Math.random() * 0.08})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
     c.strokeStyle = 'rgba(0,0,0,.28)'; c.lineWidth = 3; c.strokeRect(0, 0, w, h);
   }), HALF_X, HALF_Z);
   const wall = tiled(canvasTex(256, 256, (c, w, h) => {
-    c.fillStyle = '#dde1ea'; c.fillRect(0, 0, w, h); c.fillStyle = '#cfd5e0'; for (let x = 0; x < w; x += 128) c.fillRect(x, 0, 4, h);
+    c.fillStyle = '#f1e8d4'; c.fillRect(0, 0, w, h); c.fillStyle = '#e1d3b6'; for (let x = 0; x < w; x += 128) c.fillRect(x, 0, 4, h);
     for (let i = 0; i < 2000; i++) { c.fillStyle = `rgba(30,40,60,${Math.random() * 0.04})`; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
   }), HALF_X * 2 / 4, 1);
-  shell(g, { floor: carpet, wall, slab: 0x1d222c, side: 0x59657a, rough: 0.9 });
+  shell(g, { floor: carpet, wall, slab: 0x2a1015, side: 0x8a2a36, rough: 0.9 });
   const wain = shadowify(new THREE.Mesh(new RoundedBoxGeometry(HALF_X * 2 + 1.2, 1.0, 0.3, 3, 0.05), M(0x8b93a3, 0.6))); wain.position.set(0, 0.5, -HALF_Z + 0.1); g.add(wain);
-  const band = new THREE.Mesh(new RoundedBoxGeometry(HALF_X * 2 + 1.2, 0.14, 0.34, 3, 0.04), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x3b82ff).multiplyScalar(1.5), toneMapped: false })); band.position.set(0, 1.07, -HALF_Z + 0.1); g.add(band);
+  const band = new THREE.Mesh(new RoundedBoxGeometry(HALF_X * 2 + 1.2, 0.14, 0.34, 3, 0.04), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xe0283c).multiplyScalar(1.5), toneMapped: false })); band.position.set(0, 1.07, -HALF_Z + 0.1); g.add(band);
   // projector screen with a very serious slide
   const screen = new THREE.Group(); screen.position.set(-5.6, 2.15, -HALF_Z + 0.1);
   screen.add(new THREE.Mesh(new RoundedBoxGeometry(4.2, 2.4, 0.1, 3, 0.04), M(0x20242c, 0.6)));
   const slide = new THREE.Mesh(new THREE.PlaneGeometry(3.9, 2.1), new THREE.MeshBasicMaterial({ toneMapped: false, map: canvasTex(512, 276, (c, w, h) => {
-    c.fillStyle = '#f7f9ff'; c.fillRect(0, 0, w, h); c.fillStyle = '#1f3fae'; c.fillRect(0, 0, w, 62);
-    c.fillStyle = '#fff'; c.font = `34px ${fontDisplay}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('Q3 PASTRY REVIEW', 24, 33);
-    c.fillStyle = '#1b2236'; c.font = '800 30px Nunito, Arial'; c.fillText('• Pastries taken: 0', 28, 110); c.fillText('• Pastries unclaimed: 1', 28, 152); c.fillText('• Action items: ?', 28, 194);
+    c.fillStyle = '#f7f9ff'; c.fillRect(0, 0, w, h); c.fillStyle = '#b3202e'; c.fillRect(0, 0, w, 62);
+    c.fillStyle = '#fff'; c.font = `34px ${fontDisplay}`; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText('XMAS PASTRY REVIEW', 24, 33);
+    c.fillStyle = '#1b2236'; c.font = '800 30px Nunito, Arial'; c.fillText('• Gingerbread taken: 0', 28, 110); c.fillText('• Pastries unclaimed: 1', 28, 152); c.fillText('• Action items: ?', 28, 194);
     c.fillStyle = '#d62f3f'; c.beginPath(); c.moveTo(400, 190); c.arc(400, 190, 60, 0, Math.PI * 2 * 0.96); c.fill(); c.fillStyle = '#9aa7d6'; c.beginPath(); c.moveTo(400, 190); c.arc(400, 190, 60, Math.PI * 2 * 0.96, Math.PI * 2); c.fill();
   }) })); slide.position.z = 0.07; slide.material.color.setRGB(1.05, 1.05, 1.05); screen.add(slide); g.add(screen);
   // whiteboard
@@ -290,6 +290,22 @@ function buildConference(g) {
   const face = new THREE.Mesh(new THREE.CircleGeometry(0.34, 32), new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 })); const rim = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.035, 8, 32), M(0x222831, 0.4));
   const hh = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.2, 0.01), M(0x111111)); hh.position.set(0.1, 0, 0.01); hh.rotation.z = Math.PI / 2; const mh = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.28, 0.01), M(0x111111)); mh.position.set(0, 0.14, 0.01);
   clock.add(face, rim, hh, mh); g.add(clock);
+  // christmas: a swagged garland with twinkling bulbs along the back wall, a wreath, and presents by the wall
+  const pts = [], N = 60, swags = 6;
+  for (let i = 0; i <= N; i++) { const u = i / N; pts.push(new THREE.Vector3(-HALF_X + u * HALF_X * 2, 3.75 - 0.4 * Math.abs(Math.sin(u * swags * Math.PI)), -HALF_Z + 0.22)); }
+  const garland = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 240, 0.1, 6), M(0x1f7a3a, 0.9)); g.add(garland);
+  pts.forEach((p, i) => { if (i % 2 === 0) g.add(bulb(p.x, p.y - 0.12, p.z + 0.08, i / 2, 0.07)); });
+  for (let k = 0; k <= swags; k++) { const p = pts[Math.round(k / swags * N)]; const bow = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.1), M(0xe0283c, 0.5)); bow.position.set(p.x, p.y, p.z + 0.12); g.add(bow); }
+  const wreath = new THREE.Group(); wreath.position.set(0.3, 2.55, -HALF_Z + 0.2);
+  wreath.add(new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.13, 10, 32), M(0x1f7a3a, 0.9)));
+  for (let j = 0; j < 8; j++) { const a = j / 8 * 6.283; wreath.add(bulb(Math.cos(a) * 0.5, Math.sin(a) * 0.5, 0.12, j, 0.06)); }
+  const wb2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.08), M(0xe0283c, 0.5)); wb2.position.set(0, -0.5, 0.1); wreath.add(wb2); g.add(wreath);
+  [[-HALF_X + 2.2, 0.42, 0xe0283c, 0xffd24a], [-HALF_X + 2.9, 0.3, 0x2a9448, 0xff3d9a], [HALF_X - 2.4, 0.4, 0x3b82ff, 0xffd24a], [3.4, 0.34, 0xffd24a, 0xe0283c]].forEach(([x, s, c1, c2]) => {
+    const pr = new THREE.Group(); pr.position.set(x, 0, -HALF_Z + 0.32);
+    const box = new THREE.Mesh(new THREE.BoxGeometry(s * 1.4, s, s * 1.2), M(c1, 0.5)); box.position.y = s / 2;
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(s * 0.2, s * 1.02, s * 1.24), M(c2, 0.4)); r1.position.y = s / 2;
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(s * 1.44, s * 1.02, s * 0.2), M(c2, 0.4)); r2.position.y = s / 2;
+    pr.add(box, r1, r2); g.add(shadowify(pr)); });
 }
 
 
@@ -358,6 +374,10 @@ function cup(x, y, z) {
   g.add(c, t, h); return g;
 }
 function leafy(x, y, z, r, color) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M(color, 0.8)); m.position.set(x, y, z); m.scale.y = 0.85; return m; }
+// christmas lights: four shared bulb materials that twinkle out of phase (see animate)
+const XMAS_COL = [0xff3040, 0xffcf5a, 0x3ee07a, 0x5aa8ff];
+const xmasMats = XMAS_COL.map(c => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), toneMapped: false }));
+function bulb(x, y, z, k, r = 0.06) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), xmasMats[k % 4]); b.position.set(x, y, z); return b; }
 function buildObstacle(o) {
   const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
   if (o.kind === 'ledge') return g; // invisible: the deck itself is the visual
@@ -395,6 +415,15 @@ function buildObstacle(o) {
     const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M(0x9aa3b0, 0.3, 0.8)); tap.rotation.z = Math.PI / 2; tap.position.set(0, 0.85, o.d / 2 - 0.1);
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), glow(0xff2a2a, 3)); led.position.set(0.25, 1.1, o.d / 2 - 0.2);
     g.add(st, body, lid, tap, led, cup(0, 0.55, o.d / 2 + 0.0));
+  } else if (o.kind === 'tree') { // christmas tree in a red pot
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.5, 20), M(0xb3202e, 0.6)); pot.position.y = 0.25;
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.5, 10), M(0x5a3a22, 0.9)); trunk.position.y = 0.6;
+    g.add(pot, trunk);
+    const tiers = [[0.85, 0.95, 0.95], [0.66, 0.9, 1.5], [0.46, 0.85, 2.0]];
+    tiers.forEach(([r, h, y], i) => { const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 18), M(i % 2 ? 0x1f7a3a : 0x2a9448, 0.85)); c.position.y = y; g.add(c);
+      for (let j = 0; j < 6; j++) { const a = j / 6 * 6.283 + i * 0.7, rr = r * 0.62; g.add(bulb(Math.cos(a) * rr, y - h * 0.18, Math.sin(a) * rr, j + i, 0.07)); }
+      for (let j = 0; j < 3; j++) { const a = j / 3 * 6.283 + i * 1.3 + 0.5, rr = r * 0.5; const bo = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 8), M([0xe0283c, 0xffd24a, 0x4a8fe0][(i + j) % 3], 0.2, 0.7)); bo.position.set(Math.cos(a) * rr, y - h * 0.05, Math.sin(a) * rr); g.add(bo); } });
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd24a).multiplyScalar(2.2), toneMapped: false })); star.position.y = 2.55; star.scale.set(1, 1.3, 0.5); g.add(star);
   } else if (o.kind === 'plant') { // potted office plant
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.3, 0.6, 20), M(0xb5653c, 0.7)); pot.position.y = 0.3;
     const soil = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.04, 20), M(0x2a1a10, 0.9)); soil.position.y = 0.6;
@@ -1630,6 +1659,7 @@ function animate(dt) {
   for (let i = 0; i < MOTES; i++) { arr[i * 3 + 1] += dt * 0.15; arr[i * 3] += Math.sin(time * 0.5 + i) * dt * 0.05; if (arr[i * 3 + 1] > 8) arr[i * 3 + 1] = 0; }
   moteGeo.attributes.position.needsUpdate = true;
   plRing.material.opacity = 0.35 + Math.sin(time * 2) * 0.15;
+  if (mapIdx === 1) xmasMats.forEach((m, k) => m.color.setHex(XMAS_COL[k]).multiplyScalar(0.7 + 1.6 * (0.5 + 0.5 * Math.sin(time * 2.6 + k * 1.7))));
   neonMat.color.setScalar(1.7 * (Math.sin(time * 37) > 0.97 && Math.sin(time * 1.3) > 0.5 ? 0.35 : 1));
   neonLight.intensity = 55 * (neonMat.color.r / 1.7 > 0.5 ? 1 : 0.6);
   spot.intensity = 160 + Math.sin(time * 1.1) * 6;
