@@ -4,8 +4,8 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
 const MAPS = new Function(src.slice(src.indexOf('const MAPS = ['), src.indexOf('];', src.indexOf('const MAPS = [')) + 2) + '\nreturn MAPS;')();
 const HX = 10, HZ = 7, STEP = 0.1, NX = Math.round(HX * 2 / STEP) + 1, NZ = Math.round(HZ * 2 / STEP) + 1;
-const PLAYER_R = 0.4;
-const TYPES = { wiener: 0.5, semla: 0.55, bun: 0.62, kladd: 0.8, princess: 0.85 }; // r; collision uses 0.8*r, kill reach 0.85*r+0.32
+const PLAYER_R = 0.4, SLACK = 0.2;
+const TYPES = { wiener: 0.5, semla: 0.55, bun: 0.62, kladd: 0.8, princess: 0.85, boss: 1.5, megabun: 1.4 }; // r; collision uses 0.8*r, kill reach 0.85*r+0.32
 const cx = i => -HX + i * STEP, cz = j => -HZ + j * STEP;
 function hits(x, z, r, obs) {
   if (x < -HX + r - 1e-9 || x > HX - r + 1e-9 || z < -HZ + r - 1e-9 || z > HZ - r + 1e-9) return true;
@@ -45,7 +45,7 @@ for (const [mi, m] of MAPS.entries()) {
   if (strand) issues.push(`${strand} pickup-spawn cells unreachable for the player`);
   for (const [name, R] of Object.entries(TYPES)) {
     const cr = R * 0.8, kill = R * 0.85 + PLAYER_R * 0.8;
-    const free = gridFree(cr, m.obs), Q = flood(free, 0, 0);
+    const free = gridFree(cr + SLACK, m.obs), Q = flood(free, 0, 0); // SLACK: pathfinding needs breathing room, not a razor-thin gap
     // pastries spawn on any free spot with r + 0.3 clearance: must be inside the connected region
     const spawn = gridFree(R + 0.3, m.obs); let stuck = 0; for (let k = 0; k < spawn.length; k++) if (spawn[k] && !Q[k]) stuck++;
     if (stuck) issues.push(`${name}: ${stuck} spawn cells are disconnected from the platter (it would spawn stuck)`);
@@ -57,6 +57,7 @@ for (const [mi, m] of MAPS.entries()) {
       for (let dj = -rad; dj <= rad && !ok; dj++) for (let di = -rad; di <= rad; di++) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NX || b >= NZ) continue; if (Q[a + b * NX] && (di * di + dj * dj) * STEP * STEP < kill * kill) { ok = true; break; } }
       if (!ok) safe.push([cx(i), cz(j)]);
     }
+    if (safe.length && process.env.SHOW === name) { for (let j = 0; j < NZ; j += 5) { let row = ''; for (let i = 0; i < NX; i += 4) { const k = i + j * NX; row += safe.some(([x, z]) => Math.abs(x - cx(i)) < 0.21 && Math.abs(z - cz(j)) < 0.26) ? 'S' : !pFree[k] ? '#' : '.'; } console.log('    ' + row); } }
     if (safe.length) { const xs = safe.map(s => s[0]), zs = safe.map(s => s[1]); issues.push(`${name}: ${safe.length} SAFE cells (x ${Math.min(...xs).toFixed(1)}..${Math.max(...xs).toFixed(1)}, z ${Math.min(...zs).toFixed(1)}..${Math.max(...zs).toFixed(1)})`); }
   }
   if (issues.length) { bad += issues.length; issues.forEach(s => console.log('  ✗ ' + s)); } else console.log('  ✓ clean');

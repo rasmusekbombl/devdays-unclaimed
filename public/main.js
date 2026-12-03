@@ -22,16 +22,15 @@ const PLAYER_R = 0.4;
 const BASE_SPEED = 5;
 // Three arenas (the arena server rotates through them, one per round). Obstacle lists must match worker/src/index.js.
 const MAPS = [
-  // 1) galley kitchen: counter along the back wall, an island, a table, a row of stools, the coffee machine in the corner
+  // 1) galley kitchen: counter along the back wall, an island, a table, a row of bar stools by the back wall, the coffee machine in the corner
   { name: 'Office Kitchen', cartZ: 1.4, vent: { x: 7.3, z: -4.2 }, obs: [
     { kind: 'table',   x: -7,   z: -6.2, w: 6,   d: 1.6, h: 0.9 },
     { kind: 'machine', x: 9.3,  z: -6.3, w: 1.4, d: 1.4, h: 1.8 },
     { kind: 'table',   x: -4.5, z: -1.2, w: 3.2, d: 1.6, h: 0.9 },
     { kind: 'table',   x: 5.5,  z: 3.4,  w: 3,   d: 1.6, h: 0.9 },
-    { kind: 'stool',   x: -7.6, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0xd2553f },
-    { kind: 'stool',   x: -6.3, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
-    { kind: 'stool',   x: -5.0, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 },
-    { kind: 'stool',   x: 2.8,  z: -4.6, w: 1,   d: 1,   h: 0.55, c: 0xd2553f } ] },
+    { kind: 'stool',   x: 0,    z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xd2553f },
+    { kind: 'stool',   x: 1.3,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
+    { kind: 'stool',   x: 2.6,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 } ] },
   // 2) boardroom: two long tables flank a wide central aisle, plants and the urn in the corners
   { name: 'Conference Room', cartZ: -5.3, vent: { x: 7.6, z: -3.9 }, obs: [
     { kind: 'conftable', x: -5.2, z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
@@ -42,15 +41,14 @@ const MAPS = [
     { kind: 'plant', x: 9.5,  z: 6.5,  w: 1,   d: 1,   h: 1.6 } ] },
   // 3) rooftop: four planters in a pinwheel around an open plaza, benches on the south edge, grill + patio tables in the corners
   { name: 'Rooftop Terrace', cartZ: 0, vent: { x: 7.9, z: -3.3 }, obs: [
-    { kind: 'planter', x: -4.6, z: -3.6, w: 4,   d: 1,   h: 0.8 },
-    { kind: 'planter', x: 6.4,  z: -2.7, w: 1,   d: 3.6, h: 0.8, rot: true },
-    { kind: 'planter', x: 4.6,  z: 3.6,  w: 4,   d: 1,   h: 0.8 },
-    { kind: 'planter', x: -6.4, z: 2.7,  w: 1,   d: 3.6, h: 0.8, rot: true },
+    { kind: 'planter', x: -4.5, z: -3.0, w: 3.6, d: 1,   h: 0.8 },
+    { kind: 'planter', x: 5.4,  z: -2.5, w: 1,   d: 3.0, h: 0.8, rot: true },
+    { kind: 'planter', x: 4.5,  z: 3.0,  w: 3.6, d: 1,   h: 0.8 },
+    { kind: 'planter', x: -5.4, z: 2.5,  w: 1,   d: 3.0, h: 0.8, rot: true },
     { kind: 'grill',   x: 9.1,  z: -6.4, w: 1.8, d: 1.2, h: 1.1 },
     { kind: 'patio',   x: -9.15, z: -6.15, w: 1.7, d: 1.7, h: 0.8 },
-    { kind: 'patio',   x: 0.8,  z: -6.15, w: 1.7, d: 1.7, h: 0.8 },
     { kind: 'bench',   x: 8.4,  z: 6.55, w: 3.2, d: 0.9, h: 0.5 },
-    { kind: 'bench',   x: -3.2, z: 6.55, w: 3.2, d: 0.9, h: 0.5 } ] },
+    { kind: 'bench',   x: -8.4, z: 6.55, w: 3.2, d: 0.9, h: 0.5 } ] },
 ];
 const OBSTACLES = []; // the active map's obstacles (+ the cleaning cart while it is out)
 // light + sky colours per map
@@ -1150,6 +1148,90 @@ function movePlayer(dt) {
   boost = Math.max(0, boost - dt); freeze = Math.max(0, freeze - dt);
 }
 
+// ---------- Pathfinding: flow fields on a 0.4 grid so pastries walk AROUND furniture ----------
+// (same block lives in public/main.js and worker/src/index.js; tools/test-nav.mjs checks it)
+const NAV = 0.4, NAV_W = Math.round(HALF_X * 2 / NAV) + 1, NAV_H = Math.round(HALF_Z * 2 / NAV) + 1;
+const navGrids = {}, navFields = new Map();
+const NAV_8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+function navBlocked(x, z, r, obs) {
+  if (x < -HALF_X + r || x > HALF_X - r || z < -HALF_Z + r || z > HALF_Z - r) return true;
+  for (const o of obs) {
+    const px = Math.max(o.x - o.w / 2, Math.min(x, o.x + o.w / 2)), pz = Math.max(o.z - o.d / 2, Math.min(z, o.z + o.d / 2));
+    if ((x - px) * (x - px) + (z - pz) * (z - pz) < r * r) return true;
+  }
+  return false;
+}
+function navClear(ax, az, bx, bz, r, obs) {
+  const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.2));
+  for (let k = 1; k <= n; k++) { const u = k / n; if (navBlocked(ax + (bx - ax) * u, az + (bz - az) * u, r, obs)) return false; }
+  return true;
+}
+function navGrid(r, obs, mk) { // which cells a pastry of radius r can stand in (cached per map)
+  const key = mk + ':' + r.toFixed(2);
+  let g = navGrids[key];
+  if (!g) { g = navGrids[key] = new Uint8Array(NAV_W * NAV_H); for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) g[i + j * NAV_W] = navBlocked(-HALF_X + i * NAV, -HALF_Z + j * NAV, r + 0.04, obs) ? 0 : 1; }
+  return { key, g };
+}
+function navField(gk, g, tx, tz, reach) { // walking distance from every cell to the target (BFS from every cell within kill reach), cached per target cell
+  let ti = Math.max(0, Math.min(NAV_W - 1, Math.round((tx + HALF_X) / NAV))), tj = Math.max(0, Math.min(NAV_H - 1, Math.round((tz + HALF_Z) / NAV)));
+  const key = gk + ':' + ti + ',' + tj; let f = navFields.get(key); if (f) return f;
+  const seeds = [], span = Math.ceil(reach / NAV) + 1; // every cell the pastry can stand in that is close enough to catch the target
+  for (let dj = -span; dj <= span; dj++) for (let di = -span; di <= span; di++) {
+    const i = ti + di, j = tj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || !g[i + j * NAV_W]) continue;
+    if (Math.hypot(-HALF_X + i * NAV - tx, -HALF_Z + j * NAV - tz) <= reach) seeds.push(i + j * NAV_W);
+  }
+  if (!seeds.length) { // nothing in reach: aim at the nearest cell it can stand in
+    let bi = -1, bj = -1, bd = 1e9;
+    for (let dj = -8; dj <= 8; dj++) for (let di = -8; di <= 8; di++) { const i = ti + di, j = tj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || !g[i + j * NAV_W]) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; bi = i; bj = j; } }
+    if (bi < 0) return null; seeds.push(bi + bj * NAV_W);
+  }
+  if (navFields.size > 80) navFields.clear();
+  const dist = new Int16Array(NAV_W * NAV_H).fill(-1), q = new Int32Array(NAV_W * NAV_H); let h = 0, tl = 0;
+  for (const k of seeds) { dist[k] = 0; q[tl++] = k; }
+  while (h < tl) {
+    const k = q[h++], i = k % NAV_W, j = (k / NAV_W) | 0, dd = dist[k] + 1;
+    for (const [di, dj] of NAV_8) {
+      const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NAV_W || b >= NAV_H) continue;
+      const n = a + b * NAV_W; if (!g[n] || dist[n] >= 0) continue;
+      if (di && dj && (!g[a + j * NAV_W] || !g[i + b * NAV_W])) continue; // no cutting corners
+      dist[n] = dd; q[tl++] = n;
+    }
+  }
+  f = { dist, g }; navFields.set(key, f); return f;
+}
+// unit direction a pastry should walk to reach (tx,tz) around the furniture; null = nothing in the way, go straight
+function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
+  const rr = r * 0.97;
+  if (navClear(ex, ez, tx, tz, rr, obs)) return null;
+  const { key, g } = navGrid(r, obs, mk), f = navField(key, g, tx, tz, reach); if (!f) return null;
+  const dist = f.dist;
+  let ci = Math.max(0, Math.min(NAV_W - 1, Math.round((ex + HALF_X) / NAV))), cj = Math.max(0, Math.min(NAV_H - 1, Math.round((ez + HALF_Z) / NAV)));
+  if (dist[ci + cj * NAV_W] < 0) { // hugging a wall: step to the nearest cell the field covers
+    let bd = 1e9, bi = -1, bj = -1;
+    for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || dist[i + j * NAV_W] < 0) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; bi = i; bj = j; } }
+    if (bi < 0) return null; ci = bi; cj = bj;
+  }
+  let wx = null, wz = null, fx = null, fz = null;
+  for (let s = 0; s < 12; s++) { // walk downhill, remember the farthest waypoint we can see from here
+    const cur = dist[ci + cj * NAV_W]; if (cur === 0) break;
+    let bn = -1, bi = 0, bj = 0;
+    for (const [di, dj] of NAV_8) {
+      const a = ci + di, b = cj + dj; if (a < 0 || b < 0 || a >= NAV_W || b >= NAV_H) continue;
+      const n = a + b * NAV_W; if (dist[n] < 0 || dist[n] >= cur) continue;
+      if (di && dj && (!g[a + cj * NAV_W] || !g[ci + b * NAV_W])) continue;
+      if (bn < 0 || dist[n] < dist[bn]) { bn = n; bi = a; bj = b; }
+    }
+    if (bn < 0) break;
+    ci = bi; cj = bj; const px = -HALF_X + ci * NAV, pz = -HALF_Z + cj * NAV;
+    if (fx === null) { fx = px; fz = pz; }
+    if (navClear(ex, ez, px, pz, rr, obs)) { wx = px; wz = pz; }
+  }
+  if (wx === null) { if (fx === null) return null; wx = fx; wz = fz; }
+  const dx = wx - ex, dz = wz - ez, d = Math.hypot(dx, dz) || 1;
+  return [dx / d, dz / d];
+}
+// ---------- end pathfinding ----------
+
 // ---------- Logic update (single player) ----------
 function update(dt) {
   t += dt;
@@ -1168,9 +1250,13 @@ function update(dt) {
     if (u.spawn > 0) { u.spawn -= dt; e.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(1 - u.spawn / 0.55)))); continue; }
     if (freeze > 0) continue;
     const lead = u.type === 'wiener' ? 0.45 : 0; // Danish pastries cut you off
-    _v.set(player.position.x + pvx * lead - e.position.x, 0, player.position.z + pvz * lead - e.position.z);
+    const tgx = player.position.x + pvx * lead, tgz = player.position.z + pvz * lead;
+    _v.set(tgx - e.position.x, 0, tgz - e.position.z);
     const d = _v.length() || 1, sp = (2.4 + diff * 0.028) * tp.speed;
     let ux = _v.x / d, uz = _v.z / d, spd = sp;
+    const nd = navSteer(e.position.x, e.position.z, u.r * 0.8, mapIdx, MAPS[Math.max(0, mapIdx)].obs, tgx, tgz, u.r * 0.85 + PLAYER_R * 0.8); // walk around furniture instead of into it
+    if (nd) { ux = nd[0]; uz = nd[1]; }
+    const faceX = ux, faceZ = uz;
     if (u.type === 'megabun') { // wind up, then charge in a straight line
       u.cht -= dt;
       if (u.ch === 0 && u.cht <= 0) { u.ch = 1; u.cht = 0.7; sfx.spawn(); }
@@ -1180,7 +1266,7 @@ function update(dt) {
     if (u.type === 'semla') { const w = Math.sin(t * 5 + u.phase) * 0.9 * spd; e.position.x += -uz * w * dt; e.position.z += ux * w * dt; } // zig-zags
     e.position.x += ux * spd * dt; e.position.z += uz * spd * dt;
     // smooth turn toward the player
-    const target = Math.atan2(_v.x, _v.z); let da = ((target - e.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    const target = Math.atan2(faceX, faceZ); let da = ((target - e.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
     e.rotation.y += da * Math.min(1, dt * 10);
     u.crumbT -= dt; if (u.crumbT <= 0) { u.crumbT = 0.09; _v.set(rnd(-0.6, 0.6), rnd(0.8, 1.8), rnd(-0.6, 0.6)); emit(_p.set(e.position.x, 0.25, e.position.z), _v, Math.random() < 0.5 ? 0xc58a4a : 0x8a4a24, 0.055, 1.6, 9, 1); }
     resolve(e.position, u.r * 0.8);

@@ -75,3 +75,12 @@ second to each). For hundreds, shard into several rooms (`?room=`) rather than o
 
 - Three maps: **Office Kitchen**, **Conference Room** and **Rooftop Terrace**. Pick one for solo on the menu; the multiplayer arena rotates through them, one per round. Map data (obstacles, cart lane, steam vent) lives in `MAPS` in `public/main.js` and in `worker/src/index.js`. Keep both lists in sync.
 - Character customisation (shirt colour + hat) is stored in `localStorage` and sent to the arena on join, so other players see it.
+
+### Pastry pathfinding and layout checks
+Pastries steer with a flow field on a 0.4 grid (`navSteer` in `public/main.js` and `worker/src/index.js`): they walk straight at you when nothing is in the way and around the furniture when something is, so standing behind a table does not work. Two scripts guard the maps:
+
+```powershell
+node tools/check-maps.mjs   # layouts: overlaps, sealed pockets, spots a pastry can never reach, cart lane
+node tools/test-nav.mjs     # simulates every pastry type chasing a standing player on every map
+```
+Run both after changing a map's obstacles. The nav block is kept in `tools/nav-block.js`; copy it into both files if you edit it.
