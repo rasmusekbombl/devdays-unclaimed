@@ -274,7 +274,7 @@ function buildConference(g) { // Christmas Party: a snowy yard at night, lit by 
   shell(g, { floor: snow, wall: hedge, slab: 0x5f7298, side: 0xdfe8f7, rough: 0.95, sideH: 0.9 });
   // a row of big spruces behind the hedge
   for (let i = 0, x = -HALF_X + 0.5; x < HALF_X; i++, x += 4.2) {
-    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6 }); const k = 2.2 + (i % 3) * 0.35;
+    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6, s: 1 }); const k = 2.2 + (i % 3) * 0.35;
     t.position.set(x, 0, -HALF_Z - 1.3 - (i % 2) * 0.9); t.scale.setScalar(k); g.add(t);
   }
   // fairy-light garland along the hedge, a wreath, presents and a snowman
@@ -452,7 +452,7 @@ function buildObstacle(o) {
     for (const [x, z] of [[-1.6, 0.2], [-0.2, -0.3], [1.5, 0.3]]) { const gb = new THREE.Mesh(new RoundedBoxGeometry(0.3, 0.05, 0.22, 2, 0.02), M(0x8a5a2c, 0.8)); gb.position.set(x, o.h + 0.08, z); g.add(gb); }
     g.add(plateWithCrumbs(0.3, o.h + 0.05, 0), cup(-1.2, o.h + 0.05, -0.05), cup(1.7, o.h + 0.05, 0.05), cup(-2.5, o.h + 0.05, 0.25));
   } else if (o.kind === 'bigtree') { // the big tree on the pond, ringed with presents
-    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6 }); t.scale.setScalar(1.5); g.add(t);
+    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6, s: 1 }); t.scale.setScalar(1.5); g.add(t);
     for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.3, r = 1.45 + (i % 2) * 0.2; gift(g, Math.cos(a) * r, 0, Math.sin(a) * r, 0.34 + (i % 3) * 0.08, 0.28 + (i % 2) * 0.1, 0.34, [0xe0283c, 0x3b82ff, 0xffd24a, 0x2a9448][i % 4], [0xffd24a, 0xffffff, 0xe0283c, 0xff3d9a][i % 4], a); }
   } else if (o.kind === 'stall') { // christmas market stall: striped roof, snow, sign, lanterns
     const wood = M(0x6b4a2e, 0.7), red = M(0xc4222f, 0.7), white = M(0xf4f8ff, 0.8);
@@ -488,7 +488,8 @@ function buildObstacle(o) {
     const tap = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.22, 8), M(0x9aa3b0, 0.3, 0.8)); tap.rotation.z = Math.PI / 2; tap.position.set(0, 0.85, o.d / 2 - 0.1);
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), glow(0xff2a2a, 3)); led.position.set(0.25, 1.1, o.d / 2 - 0.2);
     g.add(st, body, lid, tap, led, cup(0, 0.55, o.d / 2 + 0.0));
-  } else if (o.kind === 'tree') { // christmas tree in a red pot
+  } else if (o.kind === 'tree') { // christmas tree in a red pot (sized to stay inside its footprint)
+    g.scale.setScalar(o.s ?? Math.min(1, (o.w / 2 - 0.1) / 0.85));
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.5, 20), M(0xb3202e, 0.6)); pot.position.y = 0.25;
     const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.5, 10), M(0x5a3a22, 0.9)); trunk.position.y = 0.6;
     g.add(pot, trunk);
