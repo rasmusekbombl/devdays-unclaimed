@@ -230,7 +230,11 @@
   }
 
   /* ---------- Main menu, desktop: a game-style layout (menu left, the room on the right) ---------- */
-  .lbl { display: none; }
+  .lbl { display: flex; justify-content: flex-end; align-items: center; margin: 0 0 -2px; }
+  .lbl:has(#startBest:empty) { display: none; }
+  .lblt, .lbl2 { display: none; }
+  #startBest:empty { display: none; }
+  #startBest { padding: 3px 12px; border-radius: 20px; background: rgba(255,189,94,.14); border: 1px solid rgba(255,189,94,.4); color: var(--gold); font-weight: 900; font-size: 12px; letter-spacing: 2px; }
   /* icon dock: highscores + look open as popovers */
   #dock { position: fixed; top: 14px; right: 14px; display: flex; gap: 10px; z-index: 7; }
   .dockBtn { width: 48px; height: 48px; padding: 0; font-size: 22px; letter-spacing: 0; border-radius: 50%; background: rgba(20,10,6,.72); border: 2px solid rgba(255,241,214,.35); box-shadow: 0 4px 14px rgba(0,0,0,.45); color: var(--cream); display: grid; place-items: center; }
@@ -250,7 +254,8 @@
     #start .tag { margin-top: 14px; transform: rotate(-2deg); }
     #start .bottom { align-items: flex-start; width: min(430px, 40vw); gap: 14px; }
     #start .panel { width: 100%; padding: 0; gap: 10px; align-items: stretch; background: none; border: 0; box-shadow: none; backdrop-filter: none; }
-    #start .lbl { display: block; text-align: left; font-weight: 900; font-size: 11px; letter-spacing: 4px; color: var(--gold); opacity: .85; margin: 6px 0 -2px; }
+    #start .lbl { display: flex !important; justify-content: space-between; text-align: left; font-weight: 900; font-size: 11px; letter-spacing: 4px; color: var(--gold); opacity: .85; margin: 6px 0 -2px; }
+    #start .lblt, #start .lbl2 { display: block; }
     #start .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     #start .panel .maps button { display: flex; align-items: center; gap: 10px; text-align: left; font-size: 13px; letter-spacing: 2px; padding: 11px 14px; border-radius: 14px; background: rgba(255,241,214,.07); border: 2px solid rgba(255,241,214,.18); color: rgba(255,241,214,.8); transition: transform .12s, background .15s, border-color .15s; }
     #start .panel .maps button::before { content: attr(data-i); font-size: 22px; line-height: 1; filter: saturate(.7); }
@@ -264,7 +269,6 @@
     #start .btnrow #startBtn::before { content: ""; position: absolute; top: 0; bottom: 0; width: 60px; left: -90px; background: linear-gradient(100deg, transparent, rgba(255,255,255,.55), transparent); transform: skewX(-18deg); animation: shine 3.2s ease-in-out infinite; }
     #start .btnrow #mpBtn { font-size: 15px; letter-spacing: 4px; padding: 12px 20px; text-align: left; border-radius: 14px; margin: 0; }
     #start .panel .keys { text-align: left; font-size: 12px; }
-    #start #startBest { align-self: flex-start; display: inline-block; padding: 4px 12px; border-radius: 20px; background: rgba(255,189,94,.14); border: 1px solid rgba(255,189,94,.4); color: var(--gold); opacity: 1; letter-spacing: 2px; }
     #start .howto { justify-content: flex-start; max-width: 100%; }
     #start .credit { text-align: left; opacity: .6; margin-top: 0; }
     #lookCard .swatches { grid-template-columns: repeat(6, 1fr); }
@@ -333,13 +337,12 @@
   <div class="bottom">
     <div class="panel">
       <p class="lead">Every office has one: the last pastry nobody dares to take.<br>Today it got tired of waiting.</p>
-      <div class="lbl">SELECT MAP</div>
+      <div class="lbl"><span class="lblt">SELECT MAP</span><span id="startBest"></span></div>
       <div class="maps" id="mapPick"><button data-m="0" data-i="🍳">KITCHEN</button><button data-m="1" data-i="🎄">CHRISTMAS</button><button data-m="2" data-i="🌆">ROOFTOP</button><button data-m="d" data-i="📅" title="Same seed for everyone today">DAILY</button></div>
-      <div class="lbl">PLAYER</div>
+      <div class="lbl lbl2">PLAYER</div>
       <input id="nameInput" maxlength="12" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
       <div class="btnrow"><button id="startBtn">PLAY</button><button id="mpBtn" class="secondary">MULTIPLAYER ARENA</button></div>
       <div class="keys" id="mpStatus"></div>
-      <div class="keys" id="startBest"></div>
     </div>
     <div class="howto">
       <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
