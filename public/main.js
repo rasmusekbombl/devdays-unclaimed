@@ -1292,7 +1292,7 @@ function movePlayer(dt) {
   player.userData.moving = len > 0.05 || dashT > 0 || Math.hypot(svx, svz) > 0.8;
   player.position.x += svx * dt; player.position.z += svz * dt;
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
-  if (dashT <= 0) for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } // landed inside a ledge: finish the hop
+  if (dashT <= 0 && dashFromDeck) { for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } dashFromDeck = false; } // dash down from the deck ended inside a ledge: finish the hop (never when walking or dashing from the ground)
   resolve(player.position, PLAYER_R, dashT > 0 && dashFromDeck); // you can dash DOWN over the deck's ledges, but only the ramp leads up
   pvx = (player.position.x - ox) / Math.max(dt, 0.001); pvz = (player.position.z - oz) / Math.max(dt, 0.001);
   boost = Math.max(0, boost - dt); freeze = Math.max(0, freeze - dt);
