@@ -23,7 +23,7 @@ const BASE_SPEED = 5;
 // Three arenas (the arena server rotates through them, one per round). Obstacle lists must match worker/src/index.js.
 const MAPS = [
   // 1) galley kitchen: counter along the back wall, an island, a table, a row of bar stools by the back wall, the coffee machine in the corner
-  { name: 'Office Kitchen', cartZ: 1.4, vent: { x: 7.3, z: -4.2 }, obs: [
+  { name: 'Office Kitchen', cartZ: 1.4, lanes: [1.4, -3.7], vent: { x: 7.3, z: -4.2 }, obs: [
     { kind: 'table',   x: -7,   z: -6.2, w: 6,   d: 1.6, h: 0.9 },
     { kind: 'machine', x: 9.3,  z: -6.3, w: 1.4, d: 1.4, h: 1.8 },
     { kind: 'table',   x: -4.5, z: -1.2, w: 3.2, d: 1.6, h: 0.9 },
@@ -32,7 +32,7 @@ const MAPS = [
     { kind: 'stool',   x: 1.3,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
     { kind: 'stool',   x: 2.6,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 } ] },
   // 2) boardroom: two long tables flank a wide central aisle, plants and the urn in the corners
-  { name: 'Conference Room', cartZ: -5.3, vent: { x: 7.6, z: -3.9 }, obs: [
+  { name: 'Conference Room', cartZ: -5.3, lanes: [-5.3, 5.4], vent: { x: 7.6, z: -3.9 }, obs: [
     { kind: 'conftable', x: -5.2, z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'conftable', x: 5.2,  z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
     { kind: 'urn',   x: 9.4,  z: -6.4, w: 1.2, d: 1.2, h: 1.5 },
@@ -40,7 +40,7 @@ const MAPS = [
     { kind: 'plant', x: -9.5, z: 6.5,  w: 1,   d: 1,   h: 1.6 },
     { kind: 'plant', x: 9.5,  z: 6.5,  w: 1,   d: 1,   h: 1.6 } ] },
   // 3) rooftop: four planters in a pinwheel around an open plaza, benches on the south edge, grill + patio tables in the corners
-  { name: 'Rooftop Terrace', cartZ: 0, vent: { x: 7.9, z: -3.3 }, obs: [
+  { name: 'Rooftop Terrace', cartZ: 0, lanes: [0, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [
     { kind: 'planter', x: -4.5, z: -3.0, w: 3.6, d: 1,   h: 0.8 },
     { kind: 'planter', x: 5.4,  z: -2.5, w: 1,   d: 3.0, h: 0.8, rot: true },
     { kind: 'planter', x: 4.5,  z: 3.0,  w: 3.6, d: 1,   h: 0.8 },
@@ -123,6 +123,13 @@ function canvasTex(w, h, draw) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
+// gameplay randomness (spawn spots, which pastry/pickup comes next): seeded in the daily challenge so everyone plays the same day
+const mulberry32 = a => () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+let gRng = Math.random;
+const grnd = (a, b) => a + gRng() * (b - a);
+const dailyDay = Math.floor(Date.now() / 86400000), dailyDate = new Date(dailyDay * 86400000).toISOString().slice(0, 10), dailySeed = dailyDay * 31 + 7;
+let daily = false;
+const menuMap = () => daily ? dailyDay % MAPS.length : soloMap;
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const easeOutBack = x => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
 function shadowify(o) { o.traverse(m => { if (m.isMesh) { m.castShadow = true; m.receiveShadow = true; } }); return o; }
@@ -418,7 +425,7 @@ function setMap(i) {
   if (!mapGroups[i]) { const g = new THREE.Group(); BUILDERS[i](g); for (const o of m.obs) g.add(buildObstacle(o)); scene.add(g); mapGroups[i] = g; }
   mapGroups.forEach((g, k) => { if (g) g.visible = k === i; });
   OBSTACLES.length = 0; OBSTACLES.push(...m.obs);
-  Object.assign(VENT, m.vent); ventMesh.position.set(VENT.x, 0, VENT.z); cartObs.z = m.cartZ;
+  Object.assign(VENT, m.vent); ventMesh.position.set(VENT.x, 0, VENT.z); cartObs.z = m.cartZ; // the lane is picked per round in setCart
   applyTheme();
   const eb = document.querySelector('.eyebrow'); if (eb) eb.textContent = `THE ${m.name.toUpperCase()}. 3:00 PM.`;
   if (cartWas) setCart(true);
@@ -493,7 +500,7 @@ function resolve(pos, r) {
 }
 function freeSpot(r, from, minDist) {
   for (let i = 0; i < 80; i++) {
-    const x = rnd(-1, 1) * (HALF_X - 1), z = rnd(-1, 1) * (HALF_Z - 1);
+    const x = grnd(-1, 1) * (HALF_X - 1), z = grnd(-1, 1) * (HALF_Z - 1);
     if (OBSTACLES.some(o => circleVsRect(x, z, r + 0.3, o))) continue;
     if (from && Math.hypot(x - from.x, z - from.z) < minDist) continue;
     return new THREE.Vector3(x, 0, z);
@@ -627,8 +634,8 @@ const sfx = {
 };
 
 // ---------- Player ----------
-const SHIRTS = [0x2f9e8f, 0xd9534f, 0x3a7bd5, 0xe8b33a, 0x8e5bd9, 0xf27ea8, 0x3f3f46, 0x4caf50];
-const HAT_NAMES = ['No hat', 'Chef hat', 'Party hat', 'Beanie', 'Crown', 'Headphones', 'Cat ears', 'Bun hat'];
+const SHIRTS = [0x2f9e8f, 0xd9534f, 0x3a7bd5, 0xe8b33a, 0x8e5bd9, 0xf27ea8, 0x3f3f46, 0x4caf50, 0xf0883e, 0x1f3a6e, 0xa6d94a, 0xe9e9ef];
+const HAT_NAMES = ['No hat', 'Chef hat', 'Party hat', 'Beanie', 'Crown', 'Headphones', 'Cat ears', 'Bun hat', 'Top hat', 'Wizard hat', 'Cowboy hat', 'Santa hat'];
 function buildHat(h) {
   const g = new THREE.Group();
   if (h === 1) { // chef hat
@@ -659,6 +666,26 @@ function buildHat(h) {
     const sw = new THREE.Mesh(new THREE.TorusGeometry(0.09, 0.025, 6, 18), M(0x7a3d1c, 0.45)); sw.rotation.x = Math.PI / 2; sw.position.y = 0.42;
     const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.04, 0.02, 6, 12), M(0x7a3d1c, 0.45)); sw2.rotation.x = Math.PI / 2; sw2.position.y = 0.43;
     g.add(bn, sw, sw2);
+  } else if (h === 8) { // top hat
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.03, 24), M(0x16181d, 0.35)); brim.position.y = 0.25;
+    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.2, 0.34, 24), M(0x16181d, 0.35)); tube.position.y = 0.43;
+    const ribbon = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.07, 24), M(0xc0283a, 0.5)); ribbon.position.y = 0.3;
+    g.add(brim, tube, ribbon);
+  } else if (h === 9) { // wizard hat
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.03, 24), M(0x3b2a8c, 0.6)); brim.position.y = 0.25;
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.6, 20), M(0x4a35b0, 0.6)); cone.position.y = 0.55; cone.rotation.z = 0.12;
+    const star = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffe066).multiplyScalar(2), toneMapped: false })); star.position.set(0.05, 0.42, 0.19);
+    g.add(brim, cone, star);
+  } else if (h === 10) { // cowboy hat
+    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 28), M(0x9a6a3a, 0.7)); brim.position.y = 0.24;
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.24, 20), M(0x9a6a3a, 0.7)); crown.position.y = 0.37;
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.225, 0.225, 0.05, 20), M(0x3a2a1a, 0.6)); band.position.y = 0.3;
+    g.add(brim, crown, band);
+  } else if (h === 11) { // santa hat
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.5, 20), M(0xd8282f, 0.7)); cone.position.set(0.05, 0.5, 0); cone.rotation.z = -0.35;
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.23, 0.06, 8, 24), M(0xffffff, 0.9)); rim.rotation.x = Math.PI / 2; rim.position.y = 0.27;
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), M(0xffffff, 0.9)); pom.position.set(0.22, 0.68, 0);
+    g.add(cone, rim, pom);
   }
   return shadowify(g);
 }
@@ -717,11 +744,14 @@ function makePlayer(c = 0, h = 0) {
   shadowify(g); applyLook(g, c, h);
   return g;
 }
-let look = (localStorage.getItem('unclaimed_look') || '0,0').split(',').map(n => Math.max(0, Math.min(7, Math.floor(+n) || 0)));
+let look = (localStorage.getItem('unclaimed_look') || '0,0').split(',').map(n => Math.max(0, Math.min(11, Math.floor(+n) || 0)));
 const player = makePlayer(look[0], look[1]); scene.add(player);
 // ground ring under the player so they read clearly
 const playerRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe0ff).multiplyScalar(1.6), transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
 playerRing.rotation.x = -Math.PI / 2; playerRing.position.y = 0.05; scene.add(playerRing);
+// shield bubble: absorbs one hit
+const shieldBubble = new THREE.Mesh(new THREE.SphereGeometry(0.95, 24, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4fa3ff).multiplyScalar(1.6), transparent: true, opacity: 0.28, toneMapped: false, depthWrite: false }));
+shieldBubble.position.y = 0.75; shieldBubble.visible = false; player.add(shieldBubble);
 
 // ---- character customisation (menu) ----
 function saveLook() { localStorage.setItem('unclaimed_look', look.join(',')); applyLook(player, look[0], look[1]); renderLook(); }
@@ -845,11 +875,15 @@ function makePickup(kind) {
   if (kind === 'coffee') {
     const c = cup(0, 0, 0); c.scale.setScalar(2.6); c.position.y = -0.1; floating.add(c);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.02, 24), M(0xffffff, 0.3)); s.position.y = -0.1; floating.add(s);
+  } else if (kind === 'shield') { // glowing blue shield badge
+    const sh = new THREE.Shape(); sh.moveTo(0, 0.5); sh.bezierCurveTo(0.5, 0.45, 0.5, 0.45, 0.45, 0); sh.bezierCurveTo(0.4, -0.35, 0.15, -0.5, 0, -0.62); sh.bezierCurveTo(-0.15, -0.5, -0.4, -0.35, -0.45, 0); sh.bezierCurveTo(-0.5, 0.45, -0.5, 0.45, 0, 0.5);
+    const badge = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.08, bevelEnabled: false }), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x4fa3ff).multiplyScalar(1.5), toneMapped: false }));
+    badge.position.z = -0.04; floating.add(badge);
   } else {
     const coin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.08, 40), [new THREE.MeshBasicMaterial({ color: new THREE.Color(0xf0a81c).multiplyScalar(1.4), toneMapped: false }), new THREE.MeshBasicMaterial({ map: coinTex, toneMapped: false }), new THREE.MeshBasicMaterial({ map: coinTex, toneMapped: false })]);
     coin.rotation.x = Math.PI / 2; floating.add(coin);
   }
-  const color = kind === 'coffee' ? 0xffc27a : 0x35e68f;
+  const color = kind === 'coffee' ? 0xffc27a : kind === 'shield' ? 0x4fa3ff : 0x35e68f;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(2), transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
   g.userData = { kind, floating, ring, age: 0, color };
@@ -891,7 +925,7 @@ let state = 'menu', over_lock = false;
 let t = 0, time = 0, claims = 0, score = 0;
 let best = +localStorage.getItem('unclaimed_best_v2') || 0;
 let soloMap = Math.min(MAPS.length - 1, Math.max(0, Math.floor(+localStorage.getItem('unclaimed_map') || 0)));
-let boost = 0, freeze = 0, nextEnemy = 0, nextPickup = 0, nextTaunt = 0, shake = 0, killer = '', boostMax = 4, freezeMax = 3.2;
+let shield = false, boost = 0, freeze = 0, nextEnemy = 0, nextPickup = 0, nextTaunt = 0, shake = 0, killer = '', boostMax = 4, freezeMax = 3.2;
 let bubbleTimer = 0, dustT = 0, facing = 0;
 const DASH_CD = 2.4;
 let bossType = 'boss', bossCount = 0;
@@ -921,6 +955,7 @@ const cartGroup = (() => {
   g.add(sign); g.visible = false; scene.add(g); return shadowify(g);
 })();
 function setCart(on) {
+  if (on) { const L = MAPS[Math.max(0, mapIdx)].lanes; cartObs.z = L[(state === 'mp' ? mp.round : ventSeed) % L.length]; } // a different lane each round
   if (on === cartOn) return;
   cartOn = on; cartGroup.visible = on;
   const i = OBSTACLES.indexOf(cartObs);
@@ -988,7 +1023,7 @@ function mkSpill(x, z, r) {
   scene.add(m); const s = { m, x, z, r: r * 0.9, age: 0, life: 16 }; spills.push(s); return s;
 }
 function addSpill() {
-  const r = rnd(1.0, 1.35), pos = freeSpot(r, player.position, 3.5);
+  const r = grnd(1.0, 1.35), pos = freeSpot(r, player.position, 3.5);
   mkSpill(pos.x, pos.z, r);
 }
 let dashT = 0, dashCD = 0, dashQueued = false, lastDX = 0, lastDZ = 1, bonus = 0, pvx = 0, pvz = 0, dangerLevel = 0, paused = false;
@@ -1025,7 +1060,7 @@ function addEnemy(type, at, sleep = 0) {
 }
 function addPickup() {
   if (pickups.length >= 2) return;
-  const p = makePickup(Math.random() < 0.55 ? 'coffee' : 'claim');
+  const rr = gRng(), p = makePickup(rr < 0.4 ? 'coffee' : rr < 0.75 ? 'claim' : 'shield');
   p.position.copy(freeSpot(0.6)); p.scale.setScalar(0.001); scene.add(p); pickups.push(p);
 }
 function resetWorld(sleep) {
@@ -1056,7 +1091,7 @@ function renderBoard(el, top, me) {
   const mine = el.querySelector('.me'); if (mine) el.scrollTop = Math.max(0, mine.offsetTop - el.clientHeight / 2 + mine.offsetHeight / 2);
 }
 let lbTab = 'solo';
-function loadBoard() { return lbTab === 'arena' ? loadArenaRecords() : loadSoloBoard(); }
+function loadBoard() { return lbTab === 'arena' ? loadArenaRecords() : loadSoloBoard(lbTab === 'daily' ? dailyDate : null); }
 async function loadArenaRecords() {
   if (!ARENA_HTTP) return renderBoard($('lbStartList'), null);
   try {
@@ -1064,16 +1099,16 @@ async function loadArenaRecords() {
     renderBoard($('lbStartList'), (await r.json()).top, myName);
   } catch { renderBoard($('lbStartList'), null); }
 }
-async function loadSoloBoard() {
+async function loadSoloBoard(day) {
   try {
-    const r = await fetch(API); if (!r.ok) throw new Error(r.status);
+    const r = await fetch(day ? `${API}?daily=${day}` : API); if (!r.ok) throw new Error(r.status);
     renderBoard($('lbStartList'), (await r.json()).top, myName);
   } catch { renderBoard($('lbStartList'), null); }
 }
-async function submitScore(name, sc, time, cl, bn) {
+async function submitScore(name, sc, time, cl, bn, day) {
   $('rankLine').textContent = 'Submitting…'; renderBoard($('lbOverList'), []);
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score: sc, time: +time.toFixed(1), claims: cl, bonus: bn }) });
+    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score: sc, time: +time.toFixed(1), claims: cl, bonus: bn, daily: day || undefined }) });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     $('rankLine').textContent = d.rank ? `YOU ARE #${d.rank} ON THE LIST` : '';
@@ -1091,13 +1126,14 @@ function ensureName() {
 function start() {
   if (!ensureName()) return;
   $('nameInput').blur(); menuUI(false);
-  setMap(soloMap); resetWorld(2.4);
+  if (daily) { gRng = mulberry32(dailySeed); setMap(dailyDay % MAPS.length); } else { gRng = Math.random; setMap(soloMap); }
+  resetWorld(2.4);
   player.visible = true; playerRing.visible = true;
   $('dashLabel').innerHTML = 'DASH <kbd>SPACE</kbd>';
   paused = false; $('pause').classList.add('hidden'); if (actx) actx.resume();
   dashT = dashCD = 0; dashQueued = false; bonus = 0; dangerLevel = 0; startMusic();
-  bossCount = 0; svx = svz = 0; wasSpill = false; nextSpill = 18; nextBoss = 60; bossPending = 0; slow = 0; overT = 0; spillWarned = false; ventWarned = false; ventSeed = 1 + Math.floor(Math.random() * 1e6); ventLast = 0; $('warning').classList.remove('on');
-  t = 0; claims = 0; score = 0; boost = freeze = 0; nextEnemy = 14; nextPickup = 6; nextTaunt = 7; shake = 0; killer = '';
+  bossCount = 0; svx = svz = 0; wasSpill = false; nextSpill = 18; nextBoss = 60; bossPending = 0; slow = 0; overT = 0; spillWarned = false; ventWarned = false; ventSeed = daily ? dailySeed : 1 + Math.floor(Math.random() * 1e6); ventLast = 0; $('warning').classList.remove('on');
+  t = 0; claims = 0; score = 0; boost = freeze = 0; shield = false; nextEnemy = 14; nextPickup = 6; nextTaunt = 7; shake = 0; killer = '';
   $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden');
   state = 'play'; sfx.start();
   say('The last one. Unclaimed since 9:00.', 2.2);
@@ -1107,7 +1143,7 @@ function gameOver() {
   state = 'over'; over_lock = true; shake = 0.7; sfx.over(); slow = 0.9; overT = 0; $('warning').classList.remove('on');
   burst(_p.set(player.position.x, 0.8, player.position.z), 40, [0xc58a4a, 0xe0b070, 0x7a3d1c, 0xffffff], 7, 0.12, 1.2, 1.2);
   player.visible = false; playerRing.visible = false;
-  const isBest = score > best;
+  const isBest = !daily && score > best;
   if (isBest) { best = score; localStorage.setItem('unclaimed_best_v2', String(best)); }
   $('best').textContent = bestText(); $('startBest').textContent = `Your best: ${best}`;
   $('oScore').textContent = score; $('oTime').textContent = t.toFixed(1) + 's'; $('oClaims').textContent = claims;
@@ -1115,8 +1151,8 @@ function gameOver() {
   $('newBest').textContent = isBest ? '★ NEW BEST ★' : '';
   $('bubble').classList.remove('show'); $('hud').classList.add('hidden');
   stopMusic(); dangerLevel = 0;
-  shareText = `I survived ${t.toFixed(1)}s and scored ${score} in UNCLAIMED — the last pastry in the office chased me down. Can you beat it?`;
-  submitScore(myName, score, t, claims, bonus);
+  shareText = daily ? `Daily challenge ${dailyDate} in UNCLAIMED: I survived ${t.toFixed(1)}s and scored ${score}. Same pastries for everyone today. Beat me!` : `I survived ${t.toFixed(1)}s and scored ${score} in UNCLAIMED — the last pastry in the office chased me down. Can you beat it?`;
+  submitScore(myName, score, t, claims, bonus, daily ? dailyDate : null);
   setTimeout(() => { $('over').classList.remove('hidden'); setTimeout(() => { over_lock = false; }, 500); }, 900);
 }
 let shareText = '';
@@ -1129,8 +1165,12 @@ $('shareBtn').onclick = async () => {
   } catch (e) { /* share cancelled */ }
 };
 function menuUI(on) { for (const id of ['lbStart', 'lookCard', 'lookBtn']) $(id).style.display = on ? '' : 'none'; }
-function markMap() { document.querySelectorAll('#mapPick button').forEach(b => b.classList.toggle('on', +b.dataset.m === soloMap)); }
-document.querySelectorAll('#mapPick button').forEach(b => { b.onclick = () => { soloMap = +b.dataset.m; localStorage.setItem('unclaimed_map', String(soloMap)); markMap(); if (state === 'menu') { setMap(soloMap); resetWorld(Infinity); } }; });
+function markMap() { document.querySelectorAll('#mapPick button').forEach(b => b.classList.toggle('on', b.dataset.m === 'd' ? daily : !daily && +b.dataset.m === soloMap)); }
+document.querySelectorAll('#mapPick button').forEach(b => { b.onclick = () => {
+  if (b.dataset.m === 'd') { daily = true; if (state === 'menu') { setMap(dailyDay % MAPS.length); resetWorld(Infinity); } lbTab = 'daily'; }
+  else { daily = false; soloMap = +b.dataset.m; localStorage.setItem('unclaimed_map', String(soloMap)); if (state === 'menu') { setMap(soloMap); resetWorld(Infinity); } if (lbTab === 'daily') lbTab = 'solo'; }
+  markMap(); document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === lbTab)); $('lbStartList').replaceChildren(); loadBoard();
+}; });
 markMap();
 $('startBtn').onclick = start;
 $('againBtn').onclick = () => { if (!over_lock) start(); };
@@ -1139,7 +1179,7 @@ $('menuBtn').onclick = () => { // back to the main menu from the claimed screen
   state = 'menu'; stopMusic(); startMusic(true); dangerLevel = 0; boost = freeze = 0;
   $('over').classList.add('hidden'); $('start').classList.remove('hidden'); menuUI(true); $('hud').classList.add('hidden');
   player.visible = true; playerRing.visible = true; $('bubble').classList.remove('show');
-  setMap(soloMap); resetWorld(Infinity); loadBoard();
+  setMap(menuMap()); resetWorld(Infinity); loadBoard();
 };
 
 // ---------- Logic update (play only) ----------
@@ -1251,6 +1291,15 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
   const dx = wx - ex, dz = wz - ez, d = Math.hypot(dx, dz) || 1;
   return [dx / d, dz / d];
 }
+// roles: who each pastry aims at. Buns chase, wieners cut you off, kladd/princess lead long, semlor flank from the side. Close in, everyone just chases.
+function aimAt(type, id, ex, ez, px, pz, vx, vz) {
+  const d = Math.hypot(px - ex, pz - ez);
+  if (d < 3) return [px + vx * 0.15, pz + vz * 0.15];
+  const lead = type === 'wiener' ? 1.1 : type === 'kladd' ? 0.8 : type === 'princess' ? 0.55 : 0;
+  let tx = px + vx * lead, tz = pz + vz * lead;
+  if (type === 'semla') { const s = (id % 2 ? 1 : -1) * Math.min(3.2, d * 0.45); tx += -(pz - ez) / d * s; tz += (px - ex) / d * s; }
+  return [Math.max(-HALF_X + 0.8, Math.min(HALF_X - 0.8, tx)), Math.max(-HALF_Z + 0.8, Math.min(HALF_Z - 0.8, tz))];
+}
 // ---------- end pathfinding ----------
 
 // ---------- Logic update (single player) ----------
@@ -1270,8 +1319,8 @@ function update(dt) {
     }
     if (u.spawn > 0) { u.spawn -= dt; e.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(1 - u.spawn / 0.55)))); continue; }
     if (freeze > 0) continue;
-    const lead = u.type === 'wiener' ? 0.45 : 0; // Danish pastries cut you off
-    const tgx = player.position.x + pvx * lead, tgz = player.position.z + pvz * lead;
+    if (u.stun > 0) { u.stun -= dt; continue; }
+    const [tgx, tgz] = aimAt(u.type, Math.floor(u.phase * 1000), e.position.x, e.position.z, player.position.x, player.position.z, pvx, pvz); // role-based aim
     _v.set(tgx - e.position.x, 0, tgz - e.position.z);
     const d = _v.length() || 1, sp = (2.4 + diff * 0.028) * tp.speed;
     let ux = _v.x / d, uz = _v.z / d, spd = sp;
@@ -1293,7 +1342,15 @@ function update(dt) {
     resolve(e.position, u.r * 0.8);
     if (u.type === 'boss' || u.type === 'megabun') shake = Math.max(shake, 0.12 * clamp01(1 - d / 9)); // the floor rumbles as it approaches
     const gap = Math.hypot(e.position.x - player.position.x, e.position.z - player.position.z) - (u.r * 0.85 + PLAYER_R * 0.8);
-    if (gap < 0) { killer = tp.name; killerPos.copy(e.position); gameOver(); return; }
+    if (gap < 0) {
+      if (shield) { // the shield pops and shoves the pastry away
+        shield = false; u.stun = 1.4; const kx = e.position.x - player.position.x, kz = e.position.z - player.position.z, kd = Math.hypot(kx, kz) || 1;
+        e.position.x += kx / kd * 2.2; e.position.z += kz / kd * 2.2; resolve(e.position, u.r * 0.8);
+        shake = 0.5; sfx.claim(); popup('SHIELD!', player.position, 'good'); burst(_p.set(player.position.x, 0.8, player.position.z), 30, [0x4fa3ff, 0xffffff], 6, 0.1, 1, 1.4); shockwave(player.position, 0x4fa3ff);
+        continue;
+      }
+      killer = tp.name; killerPos.copy(e.position); gameOver(); return;
+    }
     minGap = Math.min(minGap, gap);
     // close call: get within a hair of a pastry, then get away
     if (gap < 0.35) u.close = true;
@@ -1311,14 +1368,14 @@ function update(dt) {
   // spawns
   nextEnemy -= dt;
   if (nextEnemy <= 0 && enemies.length < 7) {
-    const r = Math.random();
+    const r = gRng();
     const type = enemies.length < 2 ? 'wiener' : (t > 40 && r < 0.18) ? 'princess' : (t > 25 && r > 0.84) ? 'semla' : r < 0.4 ? 'bun' : r < 0.75 ? 'wiener' : 'kladd';
     addEnemy(type); nextEnemy = 13; sfx.spawn();
     say(`A ${TYPES[type].name.toLowerCase()} was left unclaimed too…`, 3);
   }
   // coffee spills
   nextSpill -= dt;
-  if (nextSpill <= 0) { if (spills.length < 3) addSpill(); nextSpill = rnd(13, 19); }
+  if (nextSpill <= 0) { if (spills.length < 3) addSpill(); nextSpill = grnd(13, 19); }
   for (let i = spills.length - 1; i >= 0; i--) { const s = spills[i]; s.age += dt; if (s.age > s.life) { scene.remove(s.m); s.m.material.dispose(); spills.splice(i, 1); } }
   // boss: the giant princess cake, announced by a warning banner
   nextBoss -= dt;
@@ -1334,7 +1391,7 @@ function update(dt) {
     if (bossPending <= 0) { $('warning').classList.remove('on'); addEnemy(bossType); shake = 0.6; say(BOSS_ARRIVED[bossType], 3.5); }
   }
   nextPickup -= dt;
-  if (nextPickup <= 0) { addPickup(); nextPickup = 7 + Math.random() * 4; }
+  if (nextPickup <= 0) { addPickup(); nextPickup = 7 + gRng() * 4; }
 
   // pickups
   for (let i = pickups.length - 1; i >= 0; i--) {
@@ -1344,6 +1401,9 @@ function update(dt) {
         boost = boostMax; sfx.coffee(); say('☕ Coffee! Run, run, run.', 2); popup('RUSH!', player.position, 'gold');
         burst(_p.set(p.position.x, 0.6, p.position.z), 26, [0xffc27a, 0xffffff, 0x8a4a24], 4, 0.08, 0.9, 1.5);
         shockwave(p.position, 0xffc27a);
+      } else if (p.userData.kind === 'shield') {
+        shield = true; sfx.coffee(); say('🛡 Shield up. It absorbs one hit.', 2.4); popup('SHIELD', player.position, 'good');
+        burst(_p.set(p.position.x, 0.6, p.position.z), 26, [0x4fa3ff, 0xffffff, 0x9ad0ff], 4, 0.08, 0.9, 1.5); shockwave(p.position, 0x4fa3ff);
       } else {
         freeze = freezeMax; claims++; sfx.claim(); shake = 0.25;
         say('CLAIMED! They freeze. Attention is all they wanted.', 3, true); popup('CLAIMED +50', player.position, 'good');
@@ -1436,6 +1496,7 @@ function animate(dt) {
   }
 
   if (cartOn) { cartGroup.position.set(cartObs.x, 0, cartObs.z); }
+  shieldBubble.visible = (state === 'mp' ? mp.shield && mp.alive : shield && state === 'play'); if (shieldBubble.visible) { shieldBubble.scale.setScalar(1 + Math.sin(time * 6) * 0.05); shieldBubble.material.opacity = 0.2 + Math.sin(time * 6) * 0.07; }
   ventTick(dt);
   // coffee spills: pop in, fade out near the end
   for (const s of spills) {
@@ -1505,7 +1566,7 @@ const ROOM = new URLSearchParams(location.search).get('room') || 'arena';
 const TYPE_IDS = ['bun', 'wiener', 'kladd', 'princess', 'boss', 'megabun', 'semla'];
 const mp = {
   ws: null, id: 0, roster: new Map(), looks: new Map(), remotes: new Map(), ents: new Map(), picks: new Map(), spillMap: new Map(), decoys: new Map(),
-  tm: 0, tmAt: 0, waiting: false, alive: true, score: 0, claims: 0, round: 0, phase: 'play', sendT: 0, decoyCD: 0, players: [], boardT: 0, overUntil: 0, myTag: null,
+  tm: 0, tmAt: 0, waiting: false, alive: true, score: 0, claims: 0, round: 0, phase: 'play', sendT: 0, decoyCD: 0, shield: false, players: [], boardT: 0, overUntil: 0, myTag: null,
 };
 function nameSprite(name, color = '#fff1d6') {
   const tex = canvasTex(256, 64, (g, w, h) => {
@@ -1585,7 +1646,7 @@ function leaveArena(msg) {
   for (const c of chats) { c.owner.remove(c.sp); c.sp.material.map.dispose(); c.sp.material.dispose(); } chats.length = 0;
   document.body.classList.remove('mpmode'); $('mpBoard').classList.remove('on'); $('leaveBtn').classList.remove('on'); $('chat').classList.remove('on'); $('mpOver').classList.add('hidden'); $('warning').classList.remove('on'); $('bubble').classList.remove('show');
   $('mpStatus').textContent = msg || '';
-  setMap(soloMap); resetWorld(Infinity); loadBoard();
+  setMap(menuMap()); resetWorld(Infinity); loadBoard();
 }
 $('mpBtn').onclick = startMP;
 $('leaveBtn').onclick = () => leaveArena();
@@ -1607,9 +1668,9 @@ function onSnapshot(s) {
   mp.round = s.rn; mp.phase = s.ph; freeze = s.fz; mp.players = s.p; t = s.tm; // t drives the music tempo
   // players
   const seen = new Set();
-  for (const [id, x, z, ry, alive, score, claims, dcd] of s.p) {
+  for (const [id, x, z, ry, alive, score, claims, dcd, sh] of s.p) {
     seen.add(id);
-    if (id === mp.id) { mp.score = score; mp.claims = claims; mp.decoyCD = dcd; if (!!alive !== mp.alive) { mp.alive = !!alive; setGhost(player, !alive); } continue; }
+    if (id === mp.id) { mp.score = score; mp.claims = claims; mp.decoyCD = dcd; mp.shield = !!sh; if (!!alive !== mp.alive) { mp.alive = !!alive; setGhost(player, !alive); } continue; }
     let r = mp.remotes.get(id); if (!r) { r = mkRemote(id); mp.remotes.set(id, r); }
     r.tx = x; r.tz = z; r.tr = ry;
     if (!r.init) { r.init = true; r.g.position.set(x, 0, z); r.lastX = x; r.lastZ = z; }
@@ -1633,7 +1694,7 @@ function onSnapshot(s) {
   const kSeen = new Set();
   for (const [id, kind, x, z] of s.k) {
     kSeen.add(id);
-    if (!mp.picks.has(id)) { const p = makePickup(kind ? 'claim' : 'coffee'); p.position.set(x, 0, z); p.scale.setScalar(0.001); scene.add(p); mp.picks.set(id, p); }
+    if (!mp.picks.has(id)) { const p = makePickup(kind === 2 ? 'shield' : kind ? 'claim' : 'coffee'); p.position.set(x, 0, z); p.scale.setScalar(0.001); scene.add(p); mp.picks.set(id, p); }
   }
   for (const [id, p] of mp.picks) if (!kSeen.has(id)) { scene.remove(p); mp.picks.delete(id); }
   pickups = [...mp.picks.values()];
@@ -1684,6 +1745,14 @@ function onMPEvent(m) {
       burst(at, 30, [0xc58a4a, 0xe0b070, 0x7a3d1c, 0xffffff], 6, 0.12, 1.1, 1.2);
       if (m.id === mp.id) { sfx.over(); shake = 0.7; say(`Claimed by ${m.by}. You're a ghost now: SPACE drops a decoy.`, 5); }
       else say(`${nameOf(m.id)} got claimed by a ${m.by.toLowerCase()}.`, 2.4);
+      break;
+    case 'shield':
+      burst(at, 26, [0x4fa3ff, 0xffffff, 0x9ad0ff], 4, 0.08, 0.9, 1.5); shockwave(at, 0x4fa3ff);
+      if (m.id === mp.id) { sfx.coffee(); popup('SHIELD', player.position, 'good'); say('🛡 Shield up. It absorbs one hit.', 2.4); }
+      break;
+    case 'shieldhit':
+      burst(at, 30, [0x4fa3ff, 0xffffff], 6, 0.1, 1, 1.4); shockwave(at, 0x4fa3ff); shake = Math.max(shake, 0.3);
+      if (m.id === mp.id) { sfx.claim(); popup('SHIELD!', player.position, 'good'); } else say(`${nameOf(m.id)}'s shield saved them!`, 2);
       break;
     case 'decoy': popup('DECOY!', at, 'warn'); sfx.close(); break;
     case 'roundover': showRoundOver(m); break;
@@ -1741,8 +1810,23 @@ document.querySelectorAll('.tabs button').forEach(b => {
   };
 });
 
+// arena minimap (bottom right): furniture, players, pastries, pickups, steam
+const miniC = $('mini'), miniG = miniC.getContext('2d');
+function drawMini() {
+  const W = miniC.width, H = miniC.height, sx = x => (x + HALF_X) / (HALF_X * 2) * W, sz = z => (z + HALF_Z) / (HALF_Z * 2) * H, dot = (x, z, r, c) => { miniG.fillStyle = c; miniG.beginPath(); miniG.arc(sx(x), sz(z), r, 0, 6.3); miniG.fill(); };
+  miniG.clearRect(0, 0, W, H); miniG.fillStyle = 'rgba(20,10,6,.55)'; miniG.fillRect(0, 0, W, H);
+  miniG.fillStyle = 'rgba(255,241,214,.28)'; for (const o of MAPS[Math.max(0, mapIdx)].obs) miniG.fillRect(sx(o.x - o.w / 2), sz(o.z - o.d / 2), o.w / (HALF_X * 2) * W, o.d / (HALF_Z * 2) * H);
+  if (cartOn) { miniG.fillStyle = 'rgba(232,196,58,.7)'; miniG.fillRect(sx(cartObs.x - 1), sz(cartObs.z - 0.5), 2 / (HALF_X * 2) * W, 1 / (HALF_Z * 2) * H); }
+  if (ventPhase(mp.tm + (performance.now() - mp.tmAt) / 1000) > 0) { miniG.strokeStyle = 'rgba(255,90,42,.9)'; miniG.lineWidth = 2; miniG.beginPath(); miniG.arc(sx(VENT.x), sz(VENT.z), VENT.r / (HALF_X * 2) * W, 0, 6.3); miniG.stroke(); }
+  for (const p of mp.picks.values()) dot(p.position.x, p.position.z, 2.5, '#' + p.userData.color.toString(16).padStart(6, '0'));
+  for (const e of mp.ents.values()) dot(e.position.x, e.position.z, Math.max(2.5, e.userData.r * 3.2), '#ff8a3d');
+  for (const r of mp.remotes.values()) dot(r.g.position.x, r.g.position.z, 3, r.alive ? '#fff1d6' : 'rgba(255,255,255,.3)');
+  dot(player.position.x, player.position.z, 4, mp.alive ? '#6fe0ff' : 'rgba(111,224,255,.35)');
+}
+
 const _rv = new THREE.Vector3();
 function updateMP(dt) {
+  mp.miniT = (mp.miniT || 0) - dt; if (mp.miniT <= 0) { mp.miniT = 0.08; drawMini(); }
   // my own movement is client-side; ghosts use SPACE for a decoy instead of dashing
   if (mp.waiting) { dashQueued = false; mp.sendT = 0; } else {
   if (!mp.alive && dashQueued) { if (mp.decoyCD <= 0) mpSend({ t: 'ghost' }); dashQueued = false; }
@@ -1795,7 +1879,7 @@ function updateMP(dt) {
 }
 
 // ---------- Boot ----------
-setMap(soloMap); resetWorld(Infinity); // menu: the last one sleeps in the spotlight
+setMap(menuMap()); resetWorld(Infinity); // menu: the last one sleeps in the spotlight
 const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(clock.getDelta(), 0.05); time += dt;

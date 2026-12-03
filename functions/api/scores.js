@@ -1,14 +1,25 @@
 // Highscore API for Unclaimed. Cloudflare Pages Function, storage: KV namespace bound as SCORES.
 //   GET  /api/scores  -> { top: [{ name, score, time, claims }] }   (top 100)
 //   POST /api/scores  -> { top, rank }   body: { name, score, time, claims }
+//   GET /api/scores?daily=YYYY-MM-DD and POST with body.daily use that day's challenge board
 const KEEP = 100;   // entries stored
 const SHOW = 100;   // entries returned (the client list scrolls)
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
-export async function onRequestGet({ env }) {
-  const top = (await env.SCORES.get('top', 'json')) || [];
+// daily challenge boards live under their own key (kept for 3 days); date is YYYY-MM-DD (UTC) and must be today or yesterday
+const dayKey = (d) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return null;
+  const ms = Date.parse(d + 'T00:00:00Z'), now = Date.now();
+  return Number.isFinite(ms) && Math.abs(now - ms) < 2 * 86400000 + 86400000 ? 'daily:' + d : null;
+};
+
+export async function onRequestGet({ env, request }) {
+  const d = new URL(request.url).searchParams.get('daily');
+  const key = d ? dayKey(d) : 'top';
+  if (!key) return json({ error: 'bad date' }, 400);
+  const top = (await env.SCORES.get(key, 'json')) || [];
   return json({ top: top.slice(0, SHOW) });
 }
 
@@ -32,13 +43,15 @@ export async function onRequestPost({ request, env }) {
   if (claims > time / 6 + 2 || bonus > time * 2 + 5) return json({ error: 'implausible' }, 400);
   if (score > Math.floor((time + claims * 5) * 10) + bonus * 5 + 20) return json({ error: 'implausible' }, 400);
 
-  let top = (await env.SCORES.get('top', 'json')) || [];
+  const key = body.daily ? dayKey(body.daily) : 'top';
+  if (!key) return json({ error: 'bad date' }, 400);
+  let top = (await env.SCORES.get(key, 'json')) || [];
   const i = top.findIndex(e => e.name.toLowerCase() === name.toLowerCase());
   if (i === -1) top.push({ name, score, time: Math.round(time * 10) / 10, claims, ts: Date.now() });
   else if (score > top[i].score) top[i] = { name, score, time: Math.round(time * 10) / 10, claims, ts: Date.now() };
   top.sort((a, b) => b.score - a.score || a.ts - b.ts);
   top = top.slice(0, KEEP);
-  await env.SCORES.put('top', JSON.stringify(top));
+  await env.SCORES.put(key, JSON.stringify(top), key === 'top' ? undefined : { expirationTtl: 3 * 86400 });
 
   const rank = top.findIndex(e => e.name.toLowerCase() === name.toLowerCase()) + 1;
   return json({ top: top.slice(0, SHOW), rank: rank || null });

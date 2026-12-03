@@ -6,13 +6,13 @@
 const HALF_X = 10, HALF_Z = 7, PLAYER_R = 0.4;
 // Three arenas, played in rotation (one per round). Hinder lists must match MAPS in public/main.js.
 const MAPS = [
-  { name: 'Office Kitchen', cartZ: 1.4, vent: { x: 7.3, z: -4.2 }, obs: [
+  { name: 'Office Kitchen', cartZ: 1.4, lanes: [1.4, -3.7], vent: { x: 7.3, z: -4.2 }, obs: [
     { x: -7, z: -6.2, w: 6, d: 1.6 }, { x: 9.3, z: -6.3, w: 1.4, d: 1.4 }, { x: -4.5, z: -1.2, w: 3.2, d: 1.6 }, { x: 5.5, z: 3.4, w: 3, d: 1.6 },
     { x: 0, z: -6.5, w: 1, d: 1 }, { x: 1.3, z: -6.5, w: 1, d: 1 }, { x: 2.6, z: -6.5, w: 1, d: 1 } ] },
-  { name: 'Conference Room', cartZ: -5.3, vent: { x: 7.6, z: -3.9 }, obs: [
+  { name: 'Conference Room', cartZ: -5.3, lanes: [-5.3, 5.4], vent: { x: 7.6, z: -3.9 }, obs: [
     { x: -5.2, z: 0, w: 1.9, d: 6.2 }, { x: 5.2, z: 0, w: 1.9, d: 6.2 }, { x: 9.4, z: -6.4, w: 1.2, d: 1.2 },
     { x: -9.5, z: -6.5, w: 1, d: 1 }, { x: -9.5, z: 6.5, w: 1, d: 1 }, { x: 9.5, z: 6.5, w: 1, d: 1 } ] },
-  { name: 'Rooftop Terrace', cartZ: 0, vent: { x: 7.9, z: -3.3 }, obs: [
+  { name: 'Rooftop Terrace', cartZ: 0, lanes: [0, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [
     { x: -4.5, z: -3.0, w: 3.6, d: 1 }, { x: 5.4, z: -2.5, w: 1, d: 3.0 }, { x: 4.5, z: 3.0, w: 3.6, d: 1 }, { x: -5.4, z: 2.5, w: 1, d: 3.0 },
     { x: 9.1, z: -6.4, w: 1.8, d: 1.2 }, { x: -9.15, z: -6.15, w: 1.7, d: 1.7 },
     { x: 8.4, z: 6.55, w: 3.2, d: 0.9 }, { x: -8.4, z: 6.55, w: 3.2, d: 0.9 } ] },
@@ -156,8 +156,17 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
   const dx = wx - ex, dz = wz - ez, d = Math.hypot(dx, dz) || 1;
   return [dx / d, dz / d];
 }
+// roles: who each pastry aims at. Buns chase, wieners cut you off, kladd/princess lead long, semlor flank from the side. Close in, everyone just chases.
+function aimAt(type, id, ex, ez, px, pz, vx, vz) {
+  const d = Math.hypot(px - ex, pz - ez);
+  if (d < 3) return [px + vx * 0.15, pz + vz * 0.15];
+  const lead = type === 'wiener' ? 1.1 : type === 'kladd' ? 0.8 : type === 'princess' ? 0.55 : 0;
+  let tx = px + vx * lead, tz = pz + vz * lead;
+  if (type === 'semla') { const s = (id % 2 ? 1 : -1) * Math.min(3.2, d * 0.45); tx += -(pz - ez) / d * s; tz += (px - ex) / d * s; }
+  return [Math.max(-HALF_X + 0.8, Math.min(HALF_X - 0.8, tx)), Math.max(-HALF_Z + 0.8, Math.min(HALF_Z - 0.8, tz))];
+}
 // ---------- end pathfinding ----------
-const cleanLook = n => { n = Math.floor(Number(n)); return n >= 0 && n < 8 ? n : 0; };
+const cleanLook = n => { n = Math.floor(Number(n)); return n >= 0 && n < 12 ? n : 0; };
 const cleanName = s => String(s ?? '').replace(/[<>\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Anonymous';
 
 // ---------- Worker entry: route /ws?room=... to the room's Durable Object ----------
@@ -209,7 +218,7 @@ export class Arena {
     }
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
-    const p = { id: this.nextId++, ws: server, name: null, x: 0, z: 4.4, ry: Math.PI, vx: 0, vz: 0, alive: true, born: 0, claims: 0, deadAt: 0, killer: '', decoyCD: 0, lastMsg: Date.now(), lx: 0, lz: 4.4, lt: Date.now() };
+    const p = { id: this.nextId++, ws: server, name: null, x: 0, z: 4.4, ry: Math.PI, vx: 0, vz: 0, alive: true, born: 0, claims: 0, deadAt: 0, killer: '', decoyCD: 0, shield: false, lastMsg: Date.now(), lx: 0, lz: 4.4, lt: Date.now() };
     server.addEventListener('message', ev => this.onMessage(p, ev.data));
     const bye = () => this.onClose(p);
     server.addEventListener('close', bye); server.addEventListener('error', bye);
@@ -280,7 +289,7 @@ export class Arena {
       this.overT += dt;
       if (this.overT >= INTERMISSION) { // next round: everyone revives
         this.phase = 'play'; this.round++; this.resetWorld();
-        for (const p of this.players.values()) { p.waiting = false; p.alive = true; p.born = 0; p.claims = 0; p.decoyCD = 0; p.killer = ''; const a = rnd(0, Math.PI * 2); p.x = Math.cos(a) * 1.5; p.z = 4 + Math.sin(a) * 0.6; }
+        for (const p of this.players.values()) { p.waiting = false; p.alive = true; p.born = 0; p.claims = 0; p.decoyCD = 0; p.shield = false; p.killer = ''; const a = rnd(0, Math.PI * 2); p.x = Math.cos(a) * 1.5; p.z = 4 + Math.sin(a) * 0.6; }
         this.broadcast({ t: 'ev', k: 'round', n: this.round, map: this.mapIdx });
       }
     }
@@ -298,7 +307,7 @@ export class Arena {
 
     // cleaning cart rolls in after CART_AT seconds
     if (this.t >= CART_AT) {
-      if (!this.cart) { this.cart = { x: cartX(this.t), z: this.map.cartZ, w: 2.0, d: 1.0 }; this.broadcast({ t: 'ev', k: 'cart' }); }
+      if (!this.cart) { this.cart = { x: cartX(this.t), z: this.map.lanes[this.round % this.map.lanes.length], w: 2.0, d: 1.0 }; this.broadcast({ t: 'ev', k: 'cart' }); }
       this.cart.x = cartX(this.t);
     }
 
@@ -308,11 +317,12 @@ export class Arena {
       if (e.sleep > 0) { e.sleep -= dt; if (e.sleep <= 0) { e.sleep = 0; this.broadcast({ t: 'ev', k: 'wake' }); } continue; }
       if (e.spawn > 0) { e.spawn -= dt; continue; }
       if (this.fz > 0) continue;
+      if (e.stun > 0) { e.stun -= dt; continue; }
       // chase the nearest living player; decoys are extra tempting
       let tx = null, tz = null, best = 1e9;
       for (const p of alive) {
-        const lead = e.type === 'wiener' ? 0.45 : 0, px = p.x + p.vx * lead, pz = p.z + p.vz * lead, d = Math.hypot(px - e.x, pz - e.z);
-        if (d < best) { best = d; tx = px; tz = pz; }
+        const d = Math.hypot(p.x - e.x, p.z - e.z);
+        if (d < best) { best = d; [tx, tz] = aimAt(e.type, e.id, e.x, e.z, p.x, p.z, p.vx, p.vz); }
       }
       for (const d of this.decoys) { const dd = Math.hypot(d.x - e.x, d.z - e.z) * 0.55; if (dd < best) { best = dd; tx = d.x; tz = d.z; } }
       if (tx === null) continue;
@@ -348,6 +358,12 @@ export class Arena {
       for (const e of this.ents) {
         if (e.sleep > 0 || e.spawn > 0) continue;
         if (Math.hypot(e.x - p.x, e.z - p.z) < e.r * 0.85 + PLAYER_R * 0.8) {
+          if (p.shield) { // the shield pops and shoves the pastry away
+            p.shield = false; e.stun = 1.4; const kx = e.x - p.x, kz = e.z - p.z, kd = Math.hypot(kx, kz) || 1;
+            e.x += kx / kd * 2.2; e.z += kz / kd * 2.2; resolve(e, e.r * 0.8, this.map.obs, this.cart);
+            this.broadcast({ t: 'ev', k: 'shieldhit', id: p.id, x: r2(p.x), z: r2(p.z) });
+            continue;
+          }
           p.alive = false; p.deadAt = this.t; p.killer = TYPE[e.type].name;
           this.broadcast({ t: 'ev', k: 'death', id: p.id, by: p.killer, x: r2(p.x), z: r2(p.z), score: this.score(p) });
           break;
@@ -365,7 +381,7 @@ export class Arena {
     }
     this.nextPickup -= dt;
     if (this.nextPickup <= 0) {
-      if (this.picks.length < Math.min(2 + Math.floor(nAlive / 2), 8)) { const s = freeSpot(0.6, this.map.obs); this.picks.push({ id: this.eid++, kind: Math.random() < 0.55 ? 0 : 1, x: s.x, z: s.z }); }
+      if (this.picks.length < Math.min(2 + Math.floor(nAlive / 2), 8)) { const s = freeSpot(0.6, this.map.obs); this.picks.push({ id: this.eid++, kind: (rr => rr < 0.4 ? 0 : rr < 0.75 ? 1 : 2)(Math.random()), x: s.x, z: s.z }); }
       this.nextPickup = 7 + Math.random() * 4;
     }
     this.nextSpill -= dt;
@@ -390,6 +406,7 @@ export class Arena {
       if (!who) continue;
       this.picks.splice(i, 1);
       if (k.kind === 0) this.broadcast({ t: 'ev', k: 'coffee', id: who.id, x: r2(k.x), z: r2(k.z) });
+      else if (k.kind === 2) { who.shield = true; this.broadcast({ t: 'ev', k: 'shield', id: who.id, x: r2(k.x), z: r2(k.z) }); }
       else { who.claims++; this.fz = FREEZE; this.broadcast({ t: 'ev', k: 'claim', id: who.id, x: r2(k.x), z: r2(k.z) }); }
     }
 
@@ -421,7 +438,7 @@ export class Arena {
   snapshot() {
     const s = {
       t: 's', rn: this.round, mp: this.mapIdx, ph: this.phase, tm: r2(this.t), fz: r2(this.fz),
-      p: [...this.players.values()].filter(p => !p.waiting).map(p => [p.id, r2(p.x), r2(p.z), r2(p.ry), p.alive ? 1 : 0, this.score(p), p.claims, r2(p.decoyCD)]),
+      p: [...this.players.values()].filter(p => !p.waiting).map(p => [p.id, r2(p.x), r2(p.z), r2(p.ry), p.alive ? 1 : 0, this.score(p), p.claims, r2(p.decoyCD), p.shield ? 1 : 0]),
       ca: this.cart ? 1 : 0,
       e: this.ents.map(e => [e.id, TYPES.indexOf(e.type), r2(e.x), r2(e.z), r2(e.ry), e.sleep > 0 ? 1 : 0, e.spawn > 0 ? 1 : 0, e.ch]),
       k: this.picks.map(k => [k.id, k.kind, r2(k.x), r2(k.z)]),

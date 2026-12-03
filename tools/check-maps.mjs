@@ -31,7 +31,7 @@ for (const [mi, m] of MAPS.entries()) {
   console.log(`\n== ${m.name}`);
   const issues = [];
   // cart lane (cart is 2 x 1, travels x in [-6.4, 6.4])
-  for (const o of m.obs) if (Math.abs(o.x - 0) - o.w / 2 < 7.4 && Math.abs(o.z - m.cartZ) < o.d / 2 + 0.5) issues.push(`cart lane (z=${m.cartZ}) crosses obstacle at ${o.x},${o.z}`);
+  for (const lz of m.lanes) for (const o of m.obs) if (Math.abs(o.x - 0) - o.w / 2 < 7.4 && Math.abs(o.z - lz) < o.d / 2 + 0.5) issues.push(`cart lane (z=${lz}) crosses obstacle at ${o.x},${o.z}`);
   // overlapping obstacles / platter / spawn clearance
   for (let a = 0; a < m.obs.length; a++) for (let b = a + 1; b < m.obs.length; b++) { const A = m.obs[a], B = m.obs[b]; if (Math.abs(A.x - B.x) < (A.w + B.w) / 2 && Math.abs(A.z - B.z) < (A.d + B.d) / 2) issues.push(`obstacles overlap: ${A.x},${A.z} / ${B.x},${B.z}`); }
   if (hits(0, 0, 1.3, m.obs)) issues.push('platter area (r 1.3 at 0,0) blocked');

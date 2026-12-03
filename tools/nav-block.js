@@ -80,4 +80,13 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
   const dx = wx - ex, dz = wz - ez, d = Math.hypot(dx, dz) || 1;
   return [dx / d, dz / d];
 }
+// roles: who each pastry aims at. Buns chase, wieners cut you off, kladd/princess lead long, semlor flank from the side. Close in, everyone just chases.
+function aimAt(type, id, ex, ez, px, pz, vx, vz) {
+  const d = Math.hypot(px - ex, pz - ez);
+  if (d < 3) return [px + vx * 0.15, pz + vz * 0.15];
+  const lead = type === 'wiener' ? 1.1 : type === 'kladd' ? 0.8 : type === 'princess' ? 0.55 : 0;
+  let tx = px + vx * lead, tz = pz + vz * lead;
+  if (type === 'semla') { const s = (id % 2 ? 1 : -1) * Math.min(3.2, d * 0.45); tx += -(pz - ez) / d * s; tz += (px - ex) / d * s; }
+  return [Math.max(-HALF_X + 0.8, Math.min(HALF_X - 0.8, tx)), Math.max(-HALF_Z + 0.8, Math.min(HALF_Z - 0.8, tz))];
+}
 // ---------- end pathfinding ----------

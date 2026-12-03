@@ -115,8 +115,8 @@
   .panel .keys { font-size: 12px; }
   .panel .keys:empty { display: none; }
   #lookCard { position: fixed; left: 24px; top: 50%; transform: translateY(-50%); width: 210px; text-align: center; z-index: 3; }
-  #lookCard .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; justify-items: center; margin-bottom: 12px; }
-  #lookCard .sw { width: 30px; height: 30px; min-width: 0; padding: 0; border-radius: 50%; border: 3px solid rgba(255,241,214,.3); box-shadow: none; }
+  #lookCard .swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; justify-items: center; margin-bottom: 12px; }
+  #lookCard .sw { width: 24px; height: 24px; min-width: 0; padding: 0; border-radius: 50%; border: 3px solid rgba(255,241,214,.3); box-shadow: none; }
   #lookCard .sw.on { border-color: #fff; transform: scale(1.15); }
   #lookCard .hatrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
   #lookCard .hatrow button { font-size: 22px; line-height: 1; padding: 2px 12px 4px; letter-spacing: 0; box-shadow: none; border-radius: 12px; }
@@ -139,6 +139,9 @@
   #mpBoard.on { display: block; }
   #mpBoard .lb h3, #mpBoard h3 { font-size: 12px; }
   #mpBoard ol { font-size: 13px; }
+  #mini { position: fixed; right: 16px; bottom: 70px; width: 150px; height: 105px; border-radius: 10px; border: 2px solid rgba(255,241,214,.25); display: none; pointer-events: none; }
+  body.mpmode #mini { display: block; }
+  @media (max-width: 700px), (pointer: coarse) { #mini { width: 112px; height: 78px; right: 8px; bottom: 64px; } }
   #leaveBtn { display: none; position: fixed; right: 16px; top: 18px; font-size: 12px; letter-spacing: 2px; padding: 8px 16px; box-shadow: 0 3px 0 #a8672f; z-index: 4; }
   #leaveBtn.on { display: block; }
   #mpResults li span:nth-child(3) { flex: none; width: 56px; text-align: right; }
@@ -259,6 +262,7 @@
 <div id="dash"><span id="dashLabel">DASH <kbd>SPACE</kbd></span><div class="bar"><i id="dashFill"></i></div></div>
 <aside id="mpBoard" class="lb"><h3 class="display">ARENA · <span id="mpCount">0</span> ONLINE</h3><ol id="mpList"></ol></aside>
 <button id="leaveBtn">LEAVE ARENA</button>
+<canvas id="mini" width="300" height="210"></canvas>
 <div id="chat"><button data-c="0"><kbd>1</kbd> Run!</button><button data-c="1"><kbd>2</kbd> Claim it!</button><button data-c="2"><kbd>3</kbd> Help!</button><button data-c="3"><kbd>4</kbd> Nice one!</button><button data-c="4"><kbd>5</kbd> Sorry!</button></div>
 <div id="mpOver" class="screen hidden" style="justify-content:center;background:rgba(10,4,2,.7)">
   <h1 class="display" style="font-size:clamp(34px,7vw,76px)" id="mpOverTitle">ROUND OVER</h1>
@@ -286,7 +290,7 @@
   <div class="bottom">
     <div class="panel">
       <p class="lead">Every office has one: the last pastry nobody dares to take.<br>Today it got tired of waiting.</p>
-      <div class="maps" id="mapPick"><button data-m="0">KITCHEN</button><button data-m="1">CONFERENCE</button><button data-m="2">ROOFTOP</button></div>
+      <div class="maps" id="mapPick"><button data-m="0">KITCHEN</button><button data-m="1">CONFERENCE</button><button data-m="2">ROOFTOP</button><button data-m="d" title="Same seed for everyone today">DAILY</button></div>
       <input id="nameInput" maxlength="12" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
       <button id="startBtn">PLAY</button>
       <button id="mpBtn" class="secondary">MULTIPLAYER ARENA</button>
@@ -313,7 +317,7 @@
 
 <aside id="lbStart" class="lb">
   <h3 class="display">TOP UNCLAIMERS</h3>
-  <div class="tabs"><button class="on" data-tab="solo">SOLO</button><button data-tab="arena">ARENA</button></div>
+  <div class="tabs"><button class="on" data-tab="solo">SOLO</button><button data-tab="daily">DAILY</button><button data-tab="arena">ARENA</button></div>
   <ol id="lbStartList"></ol>
 </aside>
 
