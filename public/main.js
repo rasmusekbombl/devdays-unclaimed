@@ -875,7 +875,9 @@ function makePlayer(c = 0, h = 0) {
   shadowify(g); applyLook(g, c, h);
   return g;
 }
-let look = (localStorage.getItem('unclaimed_look') || '0,0').split(',').map(n => Math.max(0, Math.min(11, Math.floor(+n) || 0)));
+const TRAIL_NAMES = ['No trail', 'Sparkles', 'Hearts', 'Rainbow', 'Fire', 'Snowflakes'];
+let look = (localStorage.getItem('unclaimed_look') || '0,0,0').split(',').map((n, i) => Math.max(0, Math.min(i === 2 ? TRAIL_NAMES.length - 1 : 11, Math.floor(+n) || 0)));
+while (look.length < 3) look.push(0);
 const player = makePlayer(look[0], look[1]); scene.add(player);
 // ground ring under the player so they read clearly
 const playerRing = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.55, 40), new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe0ff).multiplyScalar(1.6), transparent: true, opacity: 0.85, toneMapped: false, depthWrite: false }));
@@ -889,10 +891,23 @@ function saveLook() { localStorage.setItem('unclaimed_look', look.join(',')); ap
 function renderLook() {
   const box = $('swatches'); if (!box.children.length) SHIRTS.forEach((c, i) => { const b = document.createElement('button'); b.className = 'sw'; b.style.background = '#' + c.toString(16).padStart(6, '0'); b.setAttribute('aria-label', 'Shirt colour ' + (i + 1)); b.onclick = () => { look[0] = i; saveLook(); }; box.append(b); });
   [...box.children].forEach((b, i) => b.classList.toggle('on', i === look[0]));
-  $('hatName').textContent = HAT_NAMES[look[1]];
+  $('hatName').textContent = HAT_NAMES[look[1]]; $('trailName').textContent = TRAIL_NAMES[look[2]];
 }
 $('hatPrev').onclick = () => { look[1] = (look[1] + HAT_NAMES.length - 1) % HAT_NAMES.length; saveLook(); };
 $('hatNext').onclick = () => { look[1] = (look[1] + 1) % HAT_NAMES.length; saveLook(); };
+$('trailPrev').onclick = () => { look[2] = (look[2] + TRAIL_NAMES.length - 1) % TRAIL_NAMES.length; saveLook(); };
+$('trailNext').onclick = () => { look[2] = (look[2] + 1) % TRAIL_NAMES.length; saveLook(); };
+let trailT = 0, trailHue = 0;
+function trailFx(dt, moving) { // cosmetic trail behind the player
+  const t = look[2]; if (!t || !moving) return;
+  trailT -= dt; if (trailT > 0) return; trailT = t === 4 ? 0.025 : 0.04; trailHue = (trailHue + 0.035) % 1;
+  const x = player.position.x + rnd(-0.18, 0.18), z = player.position.z + rnd(-0.18, 0.18), y = player.position.y + rnd(0.15, 0.7);
+  if (t === 1) emit(_p.set(x, y, z), _v.set(rnd(-0.5, 0.5), rnd(0.2, 1), rnd(-0.5, 0.5)), Math.random() < 0.5 ? 0xffe066 : 0xffffff, 0.07, 0.7, 0, 2.2);
+  else if (t === 2) emit(_p.set(x, y + 0.2, z), _v.set(rnd(-0.3, 0.3), rnd(0.8, 1.5), rnd(-0.3, 0.3)), 0xff4d88, 0.12, 0.9, -0.5, 1.8);
+  else if (t === 3) emit(_p.set(x, 0.15, z), _v.set(0, 0.2, 0), new THREE.Color().setHSL(trailHue, 0.9, 0.55), 0.14, 0.8, 0, 2);
+  else if (t === 4) emit(_p.set(x, 0.2 + rnd(0, 0.3), z), _v.set(rnd(-0.3, 0.3), rnd(0.8, 1.8), rnd(-0.3, 0.3)), Math.random() < 0.5 ? 0xff7a1a : 0xffc02e, 0.11, 0.55, -1, 2);
+  else if (t === 5) emit(_p.set(x, y + 0.3, z), _v.set(rnd(-0.3, 0.3), rnd(-0.1, -0.5), rnd(-0.3, 0.3)), 0xffffff, 0.08, 1.1, 0, 1.5);
+}
 function closePops() { for (const id of ['lbStart', 'lookCard']) $(id).classList.remove('open'); $('lbBtn').classList.remove('on'); $('lookBtn').classList.remove('on'); }
 for (const [btn, pop] of [['lbBtn', 'lbStart'], ['lookBtn', 'lookCard']]) $(btn).onclick = () => { const open = !$(pop).classList.contains('open'); closePops(); if (open) { $(pop).classList.add('open'); $(btn).classList.add('on'); if (pop === 'lbStart') loadBoard(); } };
 document.addEventListener('pointerdown', e => { if (!e.target.closest('.popcard, #dock')) closePops(); });
@@ -1439,6 +1454,7 @@ function movePlayer(dt) {
   }
   player.userData.moving = len > 0.05 || dashT > 0 || Math.hypot(svx, svz) > 0.8;
   player.position.x += svx * dt; player.position.z += svz * dt;
+  trailFx(dt, player.userData.moving && Math.hypot(svx, svz) > 1.5);
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
   if (dashT <= 0 && dashFromDeck) { for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } dashFromDeck = false; } // dash down from the deck ended inside a ledge: finish the hop (never when walking or dashing from the ground)
   resolve(player.position, PLAYER_R, dashT > 0 && dashFromDeck); // you can dash DOWN over the deck's ledges, but only the ramp leads up
