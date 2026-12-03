@@ -273,9 +273,9 @@ function buildConference(g) { // Christmas Party: a snowy yard at night, lit by 
   }), HALF_X * 2 / 4, 1);
   shell(g, { floor: snow, wall: hedge, slab: 0x5f7298, side: 0xdfe8f7, rough: 0.95, sideH: 0.9 });
   // a row of big spruces behind the hedge
-  for (let i = 0, x = -HALF_X + 0.5; x < HALF_X; i++, x += 4.2) {
-    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6, s: 1 }); const k = 2.2 + (i % 3) * 0.35;
-    t.position.set(x, 0, -HALF_Z - 1.3 - (i % 2) * 0.9); t.scale.setScalar(k); g.add(t);
+  for (let i = 0, x = -HALF_X + 0.5; x < HALF_X; i++, x += 3.3) {
+    const t = buildObstacle({ kind: 'tree', x: 0, z: 0, w: 1, d: 1, h: 2.6, s: 1 }); const k = 1.15 + (i % 3) * 0.15, tall = 2.5 + (i % 3) * 0.35; // narrow and tall so they peek over the hedge
+    t.position.set(x, 0, -HALF_Z - 0.5 - 0.85 * k - (i % 2) * 0.3); t.scale.set(k, tall, k); g.add(t);
   }
   // fairy-light garland along the hedge, a wreath, presents and a snowman
   const pts = [], N = 60, swags = 6;
