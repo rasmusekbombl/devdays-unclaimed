@@ -950,8 +950,11 @@ addEventListener('pointerup', () => { touch.active = false; touch.dx = touch.dy 
 let enemies = [], pickups = [];
 let state = 'menu', over_lock = false;
 let t = 0, time = 0, claims = 0, score = 0;
-let best = +localStorage.getItem('unclaimed_best_v2') || 0;
+let best = 0; // personal best on the selected solo map
 let soloMap = Math.min(MAPS.length - 1, Math.max(0, Math.floor(+localStorage.getItem('unclaimed_map') || 0)));
+const bestKey = m => 'unclaimed_best_m' + m;
+const loadBest = () => { best = +localStorage.getItem(bestKey(soloMap)) || (soloMap === 0 ? +localStorage.getItem('unclaimed_best_v2') || 0 : 0); };
+loadBest();
 let shield = false, boost = 0, freeze = 0, nextEnemy = 0, nextPickup = 0, nextTaunt = 0, shake = 0, killer = '', boostMax = 4, freezeMax = 3.2;
 let bubbleTimer = 0, dustT = 0, facing = 0;
 const DASH_CD = 2.4;
@@ -1118,7 +1121,8 @@ function renderBoard(el, top, me) {
   const mine = el.querySelector('.me'); if (mine) el.scrollTop = Math.max(0, mine.offsetTop - el.clientHeight / 2 + mine.offsetHeight / 2);
 }
 let lbTab = 'solo';
-function loadBoard() { return lbTab === 'arena' ? loadArenaRecords() : loadSoloBoard(lbTab === 'daily' ? dailyDate : null); }
+function boardTitle(el) { const n = lbTab === 'solo' ? MAPS[soloMap].name : lbTab === 'daily' ? 'Daily ' + dailyDate : 'Arena'; el.textContent = 'TOP UNCLAIMERS · ' + n.toUpperCase(); }
+function loadBoard() { boardTitle($('lbStartTitle')); return lbTab === 'arena' ? loadArenaRecords() : loadSoloBoard(lbTab === 'daily' ? dailyDate : null); }
 async function loadArenaRecords() {
   if (!ARENA_HTTP) return renderBoard($('lbStartList'), null);
   try {
@@ -1128,14 +1132,15 @@ async function loadArenaRecords() {
 }
 async function loadSoloBoard(day) {
   try {
-    const r = await fetch(day ? `${API}?daily=${day}` : API); if (!r.ok) throw new Error(r.status);
+    const r = await fetch(day ? `${API}?daily=${day}` : `${API}?map=${soloMap}`); if (!r.ok) throw new Error(r.status);
     renderBoard($('lbStartList'), (await r.json()).top, myName);
   } catch { renderBoard($('lbStartList'), null); }
 }
 async function submitScore(name, sc, time, cl, bn, day) {
+  $('lbOverTitle').textContent = 'TOP UNCLAIMERS · ' + (day ? 'DAILY ' + day : MAPS[soloMap].name.toUpperCase());
   $('rankLine').textContent = 'Submitting…'; renderBoard($('lbOverList'), []);
   try {
-    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score: sc, time: +time.toFixed(1), claims: cl, bonus: bn, daily: day || undefined }) });
+    const r = await fetch(API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name, score: sc, time: +time.toFixed(1), claims: cl, bonus: bn, daily: day || undefined, map: day ? undefined : soloMap }) });
     if (!r.ok) throw new Error(r.status);
     const d = await r.json();
     $('rankLine').textContent = d.rank ? `YOU ARE #${d.rank} ON THE LIST` : '';
@@ -1171,7 +1176,7 @@ function gameOver() {
   burst(_p.set(player.position.x, 0.8, player.position.z), 40, [0xc58a4a, 0xe0b070, 0x7a3d1c, 0xffffff], 7, 0.12, 1.2, 1.2);
   player.visible = false; playerRing.visible = false;
   const isBest = !daily && score > best;
-  if (isBest) { best = score; localStorage.setItem('unclaimed_best_v2', String(best)); }
+  if (isBest) { best = score; localStorage.setItem(bestKey(soloMap), String(best)); }
   $('best').textContent = bestText(); $('startBest').textContent = `Your best: ${best}`;
   $('oScore').textContent = score; $('oTime').textContent = t.toFixed(1) + 's'; $('oClaims').textContent = claims;
   $('overKiller').textContent = `Claimed by: ${killer}`;
@@ -1195,7 +1200,7 @@ function menuUI(on) { for (const id of ['lbStart', 'lookCard', 'lookBtn']) $(id)
 function markMap() { document.querySelectorAll('#mapPick button').forEach(b => b.classList.toggle('on', b.dataset.m === 'd' ? daily : !daily && +b.dataset.m === soloMap)); }
 document.querySelectorAll('#mapPick button').forEach(b => { b.onclick = () => {
   if (b.dataset.m === 'd') { daily = true; if (state === 'menu') { setMap(dailyDay % MAPS.length); resetWorld(Infinity); } lbTab = 'daily'; }
-  else { daily = false; soloMap = +b.dataset.m; localStorage.setItem('unclaimed_map', String(soloMap)); if (state === 'menu') { setMap(soloMap); resetWorld(Infinity); } if (lbTab === 'daily') lbTab = 'solo'; }
+  else { daily = false; soloMap = +b.dataset.m; localStorage.setItem('unclaimed_map', String(soloMap)); if (state === 'menu') { setMap(soloMap); resetWorld(Infinity); } if (lbTab === 'daily') lbTab = 'solo'; loadBest(); $('best').textContent = bestText(); $('startBest').textContent = best ? `Your best: ${best}` : ''; }
   markMap(); document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.tab === lbTab)); $('lbStartList').replaceChildren(); loadBoard();
 }; });
 markMap();
