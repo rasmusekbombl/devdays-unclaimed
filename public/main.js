@@ -957,6 +957,7 @@ const loadBest = () => { best = +localStorage.getItem(bestKey(soloMap)) || (solo
 loadBest();
 let shield = false, boost = 0, freeze = 0, nextEnemy = 0, nextPickup = 0, nextTaunt = 0, shake = 0, killer = '', boostMax = 4, freezeMax = 3.2;
 let bubbleTimer = 0, dustT = 0, facing = 0;
+let prevSpd = 0, stepDist = 0;
 const DASH_CD = 2.4;
 let bossType = 'boss', bossCount = 0;
 const BOSS_BANNER = { boss: 'THE GIANT PRINCESS CAKE IS COMING', megabun: 'THE MEGA CINNAMON BUN IS COMING' };
@@ -1305,6 +1306,17 @@ function movePlayer(dt) {
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
   if (dashT <= 0 && dashFromDeck) { for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } dashFromDeck = false; } // dash down from the deck ended inside a ledge: finish the hop (never when walking or dashing from the ground)
   resolve(player.position, PLAYER_R, dashT > 0 && dashFromDeck); // you can dash DOWN over the deck's ledges, but only the ramp leads up
+  { // dust puffs: a kick when you start, one on every footfall, a skid when you stop
+    const sp2 = Math.hypot(svx, svz), onGround = dashT <= 0 && player.position.y < heightAt(player.position.x, player.position.z) + 0.15;
+    const puff = (n, vx, vz, spread, size) => { for (let i = 0; i < n; i++) { _v.set(vx + rnd(-spread, spread), rnd(0.3, 1.1), vz + rnd(-spread, spread)); emit(_p.set(player.position.x + rnd(-0.12, 0.12), heightAt(player.position.x, player.position.z) + 0.06, player.position.z + rnd(-0.12, 0.12)), _v, 0xd9c7a8, size * rnd(0.8, 1.3), rnd(0.35, 0.6), 1.5, 0.9); } };
+    if (onGround && !onSpill) {
+      if (prevSpd < 1.5 && sp2 > 2 && len > 0.05) puff(6, -mx * 1.6, -mz * 1.6, 0.9, 0.13); // start
+      else if (prevSpd > 4.5 && len <= 0.05) puff(7, svx * 0.35, svz * 0.35, 1.0, 0.14); // skid
+      stepDist += sp2 * dt;
+      if (sp2 > 2.5 && stepDist > 1.25) { stepDist = 0; puff(2, -svx * 0.15, -svz * 0.15, 0.35, 0.09); } // footfall
+    }
+    prevSpd = sp2;
+  }
   pvx = (player.position.x - ox) / Math.max(dt, 0.001); pvz = (player.position.z - oz) / Math.max(dt, 0.001);
   boost = Math.max(0, boost - dt); freeze = Math.max(0, freeze - dt);
   useGrates(dt);
