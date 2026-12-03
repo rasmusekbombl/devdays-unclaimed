@@ -1783,6 +1783,8 @@ function updateCamera(dt) {
   const mr = 9.5 + (roomK - 1) * 13; // a calm orbit that shows the whole room, further out for bigger rooms
   mPos.set(Math.sin(a) * mr, 7.4 * (1 + (roomK - 1) * 1.6) + Math.sin(time * 0.3) * 0.3, Math.cos(a) * mr * Math.min(1.6, Math.max(1, 1.2 / camera.aspect))); mLook.set(0, 0.5, 2.4);
   const b = camBlend * camBlend * (3 - 2 * camBlend);
+  { const off = innerWidth > 900 ? -innerWidth * 0.17 * (1 - b) : 0; // in the menu, slide the room to the right of the menu column
+    if (Math.abs(off) > 0.5) camera.setViewOffset(innerWidth, innerHeight, off, 0, innerWidth, innerHeight); else if (camera.view && camera.view.enabled) camera.clearViewOffset(); }
   beam.material.opacity = 0.06 * (1 - b);
   camera.position.lerpVectors(mPos, gPos, b); cLook.lerpVectors(mLook, gLook, b);
   if (shake > 0) { shake = Math.max(0, shake - dt); camera.position.x += rnd(-1, 1) * shake * 0.5; camera.position.y += rnd(-1, 1) * shake * 0.3; }
