@@ -1,8 +1,8 @@
 // Highscore API for Unclaimed. Cloudflare Pages Function, storage: KV namespace bound as SCORES.
-//   GET  /api/scores  -> { top: [{ name, score, time, claims }] }   (top 20)
+//   GET  /api/scores  -> { top: [{ name, score, time, claims }] }   (top 100)
 //   POST /api/scores  -> { top, rank }   body: { name, score, time, claims }
 const KEEP = 100;   // entries stored
-const SHOW = 20;    // entries returned
+const SHOW = 100;   // entries returned (the client list scrolls)
 
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });

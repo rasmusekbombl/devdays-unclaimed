@@ -110,7 +110,7 @@ export class Arena {
 
   async fetch(request) {
     if (new URL(request.url).pathname === '/records') {
-      return new Response(JSON.stringify({ top: this.records.slice(0, 20) }), { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
+      return new Response(JSON.stringify({ top: this.records.slice(0, 100) }), { headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'cache-control': 'no-store' } });
     }
     const [client, server] = Object.values(new WebSocketPair());
     server.accept();
@@ -312,7 +312,7 @@ export class Arena {
         }
       }
       if (changed) {
-        this.records.sort((a, b) => b.score - a.score || a.ts - b.ts); this.records = this.records.slice(0, 20);
+        this.records.sort((a, b) => b.score - a.score || a.ts - b.ts); this.records = this.records.slice(0, 100);
         this.state.storage.put('records', this.records);
         for (const r of res) if (r.rec && !this.records.some(x => x.name.toLowerCase() === r.name.toLowerCase() && x.score === r.score)) r.rec = false;
       }

@@ -1026,13 +1026,13 @@ function renderBoard(el, top, me) {
   const note = txt => { const li = document.createElement('li'); li.className = 'note'; li.textContent = txt; el.append(li); };
   if (!top) return note('Leaderboard offline');
   if (!top.length) return note('No claims yet. Be the first.');
-  const n = el.id === 'lbOverList' ? 8 : 10;
-  top.slice(0, n).forEach((e, i) => {
+  top.forEach((e, i) => {
     const li = document.createElement('li');
     if (me && e.name.toLowerCase() === me.toLowerCase()) li.className = 'me';
     for (const txt of [i + 1, e.name, e.score]) { const s = document.createElement('span'); s.textContent = txt; li.append(s); }
     el.append(li);
   });
+  const mine = el.querySelector('.me'); if (mine) el.scrollTop = Math.max(0, mine.offsetTop - el.clientHeight / 2 + mine.offsetHeight / 2);
 }
 let lbTab = 'solo';
 function loadBoard() { return lbTab === 'arena' ? loadArenaRecords() : loadSoloBoard(); }
