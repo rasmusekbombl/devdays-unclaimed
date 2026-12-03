@@ -1780,7 +1780,8 @@ function updateCamera(dt) {
     gPos.lerp(zoomPos.set(killerPos.x, 6.5, killerPos.z + 5.5), z); gLook.lerp(zoomLook.set(killerPos.x, 0.6, killerPos.z), z);
   }
   const a = Math.sin(time * 0.22) * 0.5;
-  mPos.set(Math.sin(a) * 8.5, 5.4 + Math.sin(time * 0.3) * 0.3, Math.cos(a) * 8.5 * Math.min(1.6, Math.max(1, 1.2 / camera.aspect))); mLook.set(0, 0.9, 0);
+  const mr = 9.5 + (roomK - 1) * 13; // a calm orbit that shows the whole room, further out for bigger rooms
+  mPos.set(Math.sin(a) * mr, 7.4 * (1 + (roomK - 1) * 1.6) + Math.sin(time * 0.3) * 0.3, Math.cos(a) * mr * Math.min(1.6, Math.max(1, 1.2 / camera.aspect))); mLook.set(0, 0.5, 2.4);
   const b = camBlend * camBlend * (3 - 2 * camBlend);
   beam.material.opacity = 0.06 * (1 - b);
   camera.position.lerpVectors(mPos, gPos, b); cLook.lerpVectors(mLook, gLook, b);
