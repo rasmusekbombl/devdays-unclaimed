@@ -570,7 +570,7 @@ const plRing = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 48), new THREE.
 platter.add(pl, plRim, plRing); shadowify(platter); scene.add(platter);
 
 // ---------- Particles ----------
-const POOL = 260, parts = [];
+const POOL = 420, parts = [];
 const partGeo = new THREE.BoxGeometry(1, 1, 1);
 for (let i = 0; i < POOL; i++) {
   const m = new THREE.Mesh(partGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
@@ -584,6 +584,10 @@ function emit(pos, vel, color, size, life, g = 12, bright = 1) {
   p.m.rotation.set(rnd(0, 3), rnd(0, 3), rnd(0, 3));
 }
 const _v = new THREE.Vector3(), _p = new THREE.Vector3();
+const CONFETTI = [0xff3d6a, 0xffe066, 0x35e68f, 0x3dc9ff, 0xff9a3d, 0xc86bff, 0xffffff];
+function confetti(n = 110) { // a rain of paper over the whole room, drifting down
+  for (let i = 0; i < n; i++) emit(_p.set(rnd(-HALF_X, HALF_X), rnd(4, 9), rnd(-HALF_Z, HALF_Z)), _v.set(rnd(-1.2, 1.2), rnd(-1, 0.5), rnd(-1.2, 1.2)), CONFETTI[i % CONFETTI.length], rnd(0.1, 0.2), rnd(1.8, 2.8), 1.2, 1.8);
+}
 function burst(pos, n, colors, speed = 5, size = 0.1, life = 1, bright = 1.5, g = 12) {
   for (let i = 0; i < n; i++) {
     const a = rnd(0, Math.PI * 2), s = rnd(0.3, 1) * speed;
@@ -1673,7 +1677,7 @@ function update(dt) {
         shield = true; sfx.coffee(); say('🛡 Shield up. It absorbs one hit.', 2.4); popup('SHIELD', player.position, 'good');
         burst(_p.set(p.position.x, 0.6, p.position.z), 26, [0x4fa3ff, 0xffffff, 0x9ad0ff], 4, 0.08, 0.9, 1.5); shockwave(p.position, 0x4fa3ff);
       } else {
-        freeze = freezeMax; claims++; sfx.claim(); shake = 0.25;
+        freeze = freezeMax; claims++; sfx.claim(); shake = 0.5; confetti();
         say('CLAIMED! They freeze. Attention is all they wanted.', 3, true); popup('CLAIMED +50', player.position, 'good');
         burst(_p.set(p.position.x, 0.6, p.position.z), 50, [0x35e68f, 0xffe06a, 0xffffff, 0xff3d9a], 6, 0.1, 1.2, 1.7);
         shockwave(p.position, 0x35e68f); shockwave(player.position, 0x35e68f);
@@ -2020,7 +2024,7 @@ function onMPEvent(m) {
       if (m.id === mp.id) { boost = boostMax; sfx.coffee(); popup('RUSH!', player.position, 'gold'); say('☕ Coffee! Run, run, run.', 2); }
       break;
     case 'claim':
-      burst(at, 50, [0x35e68f, 0xffe06a, 0xffffff, 0xff3d9a], 6, 0.1, 1.2, 1.7); shockwave(at, 0x35e68f); sfx.claim(); shake = Math.max(shake, 0.2);
+      burst(at, 50, [0x35e68f, 0xffe06a, 0xffffff, 0xff3d9a], 6, 0.1, 1.2, 1.7); shockwave(at, 0x35e68f); sfx.claim(); shake = Math.max(shake, 0.4); confetti(80);
       if (m.id === mp.id) { popup('CLAIMED +50', player.position, 'good'); say('CLAIMED! They freeze. Attention is all they wanted.', 3, true); }
       else say(`${nameOf(m.id)} CLAIMED it! Everyone's pastries freeze.`, 2.6, true);
       break;
