@@ -21,6 +21,17 @@ const TYPES = ['bun', 'wiener', 'kladd', 'princess', 'boss', 'megabun', 'semla']
 // steam vent by the machine of each map (same formula in the client; position comes from the map)
 const VENT = { r: 2.3, at: 20, every: 18 };
 const ventPhase = tm => { if (tm < VENT.at) return 0; const c = (tm - VENT.at) % VENT.every; return c >= 13.5 && c < 15.5 ? 1 : c >= 15.5 && c < 16.7 ? 2 : 0; };
+// steam vent: a new random spot every cycle, derived from (seed, cycle) so solo, the arena server and every client agree
+function ventSpot(seed, cycle, obs) {
+  let a = (seed * 7919 + cycle * 104729 + 12345) >>> 0;
+  const rng = () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < 40; i++) {
+    const x = (rng() * 2 - 1) * 8, z = (rng() * 2 - 1) * 5.4;
+    if (Math.hypot(x, z) < 2.5 || obs.some(o => Math.abs(x - o.x) < o.w / 2 + 0.6 && Math.abs(z - o.z) < o.d / 2 + 0.6)) continue;
+    return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
+  }
+  return { x: 6, z: -3 };
+}
 const CART_AT = 30, cartX = tm => 6.4 * Math.cos((tm - CART_AT) * 0.5); // cleaning cart rolls back and forth (same formula in the client)
 const CHAT_COUNT = 5;
 const TYPE = {
@@ -327,9 +338,9 @@ export class Arena {
       if (d < min) { const k = (min - d) / 2 / d; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
     }
     // kills
-    const venting = ventPhase(this.t) === 2;
+    const venting = ventPhase(this.t) === 2, vs = venting ? ventSpot(this.round, Math.floor((this.t - VENT.at) / VENT.every), this.map.obs) : null;
     for (const p of alive) {
-      if (venting && Math.hypot(p.x - this.map.vent.x, p.z - this.map.vent.z) < VENT.r - 0.1) {
+      if (venting && Math.hypot(p.x - vs.x, p.z - vs.z) < VENT.r - 0.1) {
         p.alive = false; p.deadAt = this.t; p.killer = 'Scalding steam';
         this.broadcast({ t: 'ev', k: 'death', id: p.id, by: p.killer, x: r2(p.x), z: r2(p.z), score: this.score(p) });
         continue;

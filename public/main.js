@@ -929,6 +929,19 @@ function setCart(on) {
 // steam vent by the coffee machine: telegraphed, then a lethal blast (same timing formula on the arena server)
 const VENT = { x: 6.2, z: -3.1, r: 2.3, at: 20, every: 18 };
 const ventPhase = tm => { if (tm < VENT.at) return 0; const c = (tm - VENT.at) % VENT.every; return c >= 13.5 && c < 15.5 ? 1 : c >= 15.5 && c < 16.7 ? 2 : 0; };
+// steam vent: a new random spot every cycle, derived from (seed, cycle) so solo, the arena server and every client agree
+function ventSpot(seed, cycle, obs) {
+  let a = (seed * 7919 + cycle * 104729 + 12345) >>> 0;
+  const rng = () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0; i < 40; i++) {
+    const x = (rng() * 2 - 1) * 8, z = (rng() * 2 - 1) * 5.4;
+    if (Math.hypot(x, z) < 2.5 || obs.some(o => Math.abs(x - o.x) < o.w / 2 + 0.6 && Math.abs(z - o.z) < o.d / 2 + 0.6)) continue;
+    return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
+  }
+  return { x: 6, z: -3 };
+}
+let ventSeed = 1;
+function ventSync(tm) { if (tm < VENT.at) return; const v = ventSpot(state === 'mp' ? mp.round : ventSeed, Math.floor((tm - VENT.at) / VENT.every), MAPS[Math.max(0, mapIdx)].obs); VENT.x = v.x; VENT.z = v.z; ventMesh.position.set(v.x, 0, v.z); }
 let ventLast = 0, ventSteam = 0, ventWarned = false;
 const ventMesh = (() => {
   const g = new THREE.Group();
@@ -940,8 +953,9 @@ const ventMesh = (() => {
 function ventTick(dt) {
   const vt = state === 'mp' ? (mp.phase === 'play' ? mp.tm + (performance.now() - mp.tmAt) / 1000 : -1) : state === 'play' ? t : -1;
   const vp = vt >= 0 ? ventPhase(vt) : 0;
+  if (vp > 0) ventSync(vt);
   if (vp !== ventLast) {
-    if (vp === 1) { sfx.hiss(); if (!ventWarned) { ventWarned = true; say('The coffee machine is building up pressure…', 2.6); } }
+    if (vp === 1) { sfx.hiss(); if (!ventWarned) { ventWarned = true; say('A steam pipe is building up pressure…', 2.6); } }
     if (vp === 2) { sfx.blast(); shake = Math.max(shake, 0.45); }
     ventLast = vp;
   }
@@ -1082,7 +1096,7 @@ function start() {
   $('dashLabel').innerHTML = 'DASH <kbd>SPACE</kbd>';
   paused = false; $('pause').classList.add('hidden'); if (actx) actx.resume();
   dashT = dashCD = 0; dashQueued = false; bonus = 0; dangerLevel = 0; startMusic();
-  bossCount = 0; svx = svz = 0; wasSpill = false; nextSpill = 18; nextBoss = 60; bossPending = 0; slow = 0; overT = 0; spillWarned = false; ventWarned = false; ventLast = 0; $('warning').classList.remove('on');
+  bossCount = 0; svx = svz = 0; wasSpill = false; nextSpill = 18; nextBoss = 60; bossPending = 0; slow = 0; overT = 0; spillWarned = false; ventWarned = false; ventSeed = 1 + Math.floor(Math.random() * 1e6); ventLast = 0; $('warning').classList.remove('on');
   t = 0; claims = 0; score = 0; boost = freeze = 0; nextEnemy = 14; nextPickup = 6; nextTaunt = 7; shake = 0; killer = '';
   $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden');
   state = 'play'; sfx.start();
@@ -1278,6 +1292,7 @@ function update(dt) {
     if (gap < 0.35) u.close = true;
     else if (gap > 0.9 && u.close) { u.close = false; bonus += 5; sfx.close(); popup('CLOSE CALL +5', player.position, 'warn'); }
   }
+  if (ventPhase(t) === 2) ventSync(t);
   if (ventPhase(t) === 2 && Math.hypot(player.position.x - VENT.x, player.position.z - VENT.z) < VENT.r - 0.1) { killer = 'Scalding steam'; killerPos.set(VENT.x, 0, VENT.z); gameOver(); return; }
   dangerLevel = clamp01((2.4 - minGap) / 2.4);
   for (let i = 0; i < enemies.length; i++) for (let j = i + 1; j < enemies.length; j++) {
