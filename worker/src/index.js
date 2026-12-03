@@ -12,10 +12,10 @@ const MAPS = [
   { name: 'Conference Room', cartZ: -5.3, lanes: [-5.3, 5.4], vent: { x: 7.6, z: -3.9 }, obs: [
     { x: -5.2, z: 0, w: 1.9, d: 6.2 }, { x: 5.2, z: 0, w: 1.9, d: 6.2 }, { x: 9.4, z: -6.4, w: 1.2, d: 1.2 },
     { x: -9.5, z: -6.5, w: 1, d: 1 }, { x: -9.5, z: 6.5, w: 1, d: 1 }, { x: 9.5, z: 6.5, w: 1, d: 1 } ] },
-  { name: 'Rooftop Terrace', cartZ: 0, lanes: [0, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [
-    { x: -4.5, z: -3.0, w: 3.6, d: 1 }, { x: 5.4, z: -2.5, w: 1, d: 3.0 }, { x: 4.5, z: 3.0, w: 3.6, d: 1 }, { x: -5.4, z: 2.5, w: 1, d: 3.0 },
-    { x: 9.1, z: -6.4, w: 1.8, d: 1.2 }, { x: -9.15, z: -6.15, w: 1.7, d: 1.7 },
-    { x: 8.4, z: 6.55, w: 3.2, d: 0.9 }, { x: -8.4, z: 6.55, w: 3.2, d: 0.9 } ] },
+  { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [
+    { x: 4.0, z: -5.075, w: 0.3, d: 3.85 }, { x: 4.995, z: -3.0, w: 1.69, d: 0.3 }, { x: 6.0, z: -1.575, w: 0.3, d: 3.15 }, // low ledges of the sun deck (client: dash over them)
+    { x: 9.1, z: -6.4, w: 1.8, d: 1.2 }, { x: -4.5, z: -3.0, w: 3.6, d: 1 }, { x: 4.5, z: 3.3, w: 3.6, d: 1 }, { x: -9.5, z: 0.5, w: 1, d: 3.6 },
+    { x: -9.15, z: -6.15, w: 1.7, d: 1.7 }, { x: 8.4, z: 6.55, w: 3.2, d: 0.9 }, { x: -8.4, z: 6.55, w: 3.2, d: 0.9 } ] },
 ];
 const TYPES = ['bun', 'wiener', 'kladd', 'princess', 'boss', 'megabun', 'semla'];
 // steam vent by the machine of each map (same formula in the client; position comes from the map)

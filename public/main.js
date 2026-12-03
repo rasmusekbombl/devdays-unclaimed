@@ -39,18 +39,29 @@ const MAPS = [
     { kind: 'plant', x: -9.5, z: -6.5, w: 1,   d: 1,   h: 1.6 },
     { kind: 'plant', x: -9.5, z: 6.5,  w: 1,   d: 1,   h: 1.6 },
     { kind: 'plant', x: 9.5,  z: 6.5,  w: 1,   d: 1,   h: 1.6 } ] },
-  // 3) rooftop: four planters in a pinwheel around an open plaza, benches on the south edge, grill + patio tables in the corners
-  { name: 'Rooftop Terrace', cartZ: 0, lanes: [0, 5.1], vent: { x: 7.9, z: -3.3 }, obs: [
-    { kind: 'planter', x: -4.5, z: -3.0, w: 3.6, d: 1,   h: 0.8 },
-    { kind: 'planter', x: 5.4,  z: -2.5, w: 1,   d: 3.0, h: 0.8, rot: true },
-    { kind: 'planter', x: 4.5,  z: 3.0,  w: 3.6, d: 1,   h: 0.8 },
-    { kind: 'planter', x: -5.4, z: 2.5,  w: 1,   d: 3.0, h: 0.8, rot: true },
-    { kind: 'grill',   x: 9.1,  z: -6.4, w: 1.8, d: 1.2, h: 1.1 },
-    { kind: 'patio',   x: -9.15, z: -6.15, w: 1.7, d: 1.7, h: 0.8 },
-    { kind: 'bench',   x: 8.4,  z: 6.55, w: 3.2, d: 0.9, h: 0.5 },
-    { kind: 'bench',   x: -8.4, z: 6.55, w: 3.2, d: 0.9, h: 0.5 } ] },
+  // 3) rooftop: a raised sun deck in the NE corner. Walk up the ramp, or DASH over the low ledge as a shortcut (pastries can't jump and must use the ramp)
+  { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], vent: { x: 7.9, z: -3.3 },
+    deck: { x0: 3.85, x1: 10, z0: -7, z1: -3.15, h: 0.9, ramp: { x0: 6.0, x1: 10, z1: 0 } }, obs: [
+    { kind: 'ledge',   x: 4.0,   z: -5.075, w: 0.3,  d: 3.85, h: 0.3, low: true },
+    { kind: 'ledge',   x: 4.995, z: -3.0,   w: 1.69, d: 0.3,  h: 0.3, low: true },
+    { kind: 'ledge',   x: 6.0,   z: -1.575, w: 0.3,  d: 3.15, h: 0.3, low: true },
+    { kind: 'grill',   x: 9.1,   z: -6.4,   w: 1.8,  d: 1.2,  h: 1.1 },
+    { kind: 'planter', x: -4.5,  z: -3.0,   w: 3.6,  d: 1,    h: 0.8 },
+    { kind: 'planter', x: 4.5,   z: 3.3,    w: 3.6,  d: 1,    h: 0.8 },
+    { kind: 'planter', x: -9.5,  z: 0.5,    w: 1,    d: 3.6,  h: 0.8, rot: true },
+    { kind: 'patio',   x: -9.15, z: -6.15,  w: 1.7,  d: 1.7,  h: 0.8 },
+    { kind: 'bench',   x: 8.4,   z: 6.55,   w: 3.2,  d: 0.9,  h: 0.5 },
+    { kind: 'bench',   x: -8.4,  z: 6.55,   w: 3.2,  d: 0.9,  h: 0.5 } ] },
 ];
 const OBSTACLES = []; // the active map's obstacles (+ the cleaning cart while it is out)
+// terrain: a raised deck plus a ramp (rooftop). Gameplay stays 2D; height is for looks, the low ledges are what you dash over.
+let DECK = null;
+function heightAt(x, z) {
+  const d = DECK; if (!d) return 0;
+  if (x >= d.x0 && x <= d.x1 && z >= d.z0 && z <= d.z1) return d.h;
+  const r = d.ramp; if (x >= r.x0 && x <= r.x1 && z > d.z1 && z <= r.z1) return d.h * (r.z1 - z) / (r.z1 - d.z1);
+  return 0;
+}
 // light + sky colours per map
 const THEMES = [
   { bg: 0x140b08, hemi: [0xffe9c8, 0x5a3a2a, 0.35], key: [0xfff0d8, 1.0], neon: 0xff3d9a, wl: [0xffa24a, 30, 7, 2.4, -5.5] },
@@ -302,6 +313,16 @@ function buildRooftop(g) {
   const wirePts = [];
   for (const zOff of [1.6, 3.4]) for (let i = 0; i < N; i++) { const u = i / (N - 1), x = -9.6 + u * 19.2, y = 3.35 - Math.sin(u * Math.PI) * 0.55 - zOff * 0.02; dm.position.set(x, y, -HALF_Z + zOff); dm.updateMatrix(); bulbs.setMatrixAt(bi++, dm.matrix); if (zOff === 1.6) wirePts.push(new THREE.Vector3(x, y + 0.05, -HALF_Z + zOff)); }
   g.add(bulbs); g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(wirePts), 60, 0.012, 4), M(0x15161e, 0.8)));
+  // sun deck + ramp
+  const dk = MAPS[2].deck, dw = dk.x1 - dk.x0, dd = dk.z1 - dk.z0, trim = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(1.6), toneMapped: false });
+  const deckBox = shadowify(new THREE.Mesh(new THREE.BoxGeometry(dw, dk.h, dd), M(0x5b4a6b, 0.7))); deckBox.position.set(dk.x0 + dw / 2, dk.h / 2, dk.z0 + dd / 2); g.add(deckBox);
+  const topFloor = new THREE.Mesh(new THREE.BoxGeometry(dw, 0.04, dd), M(0xa57d52, 0.55)); topFloor.position.set(dk.x0 + dw / 2, dk.h + 0.02, dk.z0 + dd / 2); topFloor.receiveShadow = true; g.add(topFloor);
+  for (const [x, z, w, d] of [[dk.x0 + 0.075, dk.z0 + dd / 2, 0.15, dd], [(dk.x0 + dk.ramp.x0) / 2, dk.z1 - 0.075, dk.ramp.x0 - dk.x0, 0.15]]) { const tr = new THREE.Mesh(new THREE.BoxGeometry(w, 0.1, d), trim); tr.position.set(x, dk.h + 0.07, z); g.add(tr); }
+  const rl = dk.ramp.z1 - dk.z1, rwid = dk.ramp.x1 - dk.ramp.x0, sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, dk.h); sh.lineTo(rl, 0); sh.lineTo(0, 0);
+  const ramp = shadowify(new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: rwid, bevelEnabled: false }), M(0xb98e58, 0.6)));
+  ramp.rotation.y = -Math.PI / 2; ramp.position.set(dk.ramp.x1, 0, dk.z1); g.add(ramp);
+  const slope = Math.atan2(dk.h, rl);
+  for (let i = 1; i <= 5; i++) { const u = i / 6, st = new THREE.Mesh(new THREE.BoxGeometry(rwid - 0.3, 0.03, 0.08), new THREE.MeshBasicMaterial({ color: new THREE.Color(0xffd27a).multiplyScalar(1.3), toneMapped: false })); st.position.set(dk.ramp.x0 + rwid / 2, dk.h * (1 - u) + 0.03, dk.z1 + rl * u); st.rotation.x = slope; g.add(st); } // grip stripes
 }
 
 // neon sign: UNCLAIMED
@@ -336,6 +357,7 @@ function cup(x, y, z) {
 function leafy(x, y, z, r, color) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M(color, 0.8)); m.position.set(x, y, z); m.scale.y = 0.85; return m; }
 function buildObstacle(o) {
   const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
+  if (o.kind === 'ledge') return g; // invisible: the deck itself is the visual
   if (o.rot) { o = { ...o, w: o.d, d: o.w }; g.rotation.y = Math.PI / 2; } // w/d in MAPS are the footprint; build upright, then turn
   if (o.kind === 'table') {
     const base = new THREE.Mesh(new RoundedBoxGeometry(o.w - 0.3, o.h - 0.1, o.d - 0.3, 3, 0.05), M(0x6e4527, 0.75)); base.position.y = (o.h - 0.1) / 2;
@@ -422,10 +444,11 @@ function setMap(i) {
   const m = MAPS[i], cartWas = typeof cartOn !== 'undefined' && cartOn;
   if (cartWas) setCart(false);
   mapIdx = i;
-  if (!mapGroups[i]) { const g = new THREE.Group(); BUILDERS[i](g); for (const o of m.obs) g.add(buildObstacle(o)); scene.add(g); mapGroups[i] = g; }
+  DECK = m.deck || null;
+  if (!mapGroups[i]) { const g = new THREE.Group(); BUILDERS[i](g); for (const o of m.obs) { const ob = buildObstacle(o); ob.position.y = heightAt(o.x, o.z); g.add(ob); } scene.add(g); mapGroups[i] = g; }
   mapGroups.forEach((g, k) => { if (g) g.visible = k === i; });
   OBSTACLES.length = 0; OBSTACLES.push(...m.obs);
-  Object.assign(VENT, m.vent); ventMesh.position.set(VENT.x, 0, VENT.z); cartObs.z = m.cartZ; // the lane is picked per round in setCart
+  Object.assign(VENT, m.vent); ventMesh.position.set(VENT.x, heightAt(VENT.x, VENT.z), VENT.z); cartObs.z = m.cartZ; // the lane is picked per round in setCart
   applyTheme();
   const eb = document.querySelector('.eyebrow'); if (eb) eb.textContent = `THE ${m.name.toUpperCase()}. 3:00 PM.`;
   if (cartWas) setCart(true);
@@ -493,10 +516,10 @@ function circleVsRect(px, pz, r, o) {
   const d = Math.sqrt(d2), push = r - d;
   return [dx / d * push, dz / d * push];
 }
-function resolve(pos, r) {
+function resolve(pos, r, hopping) { // hopping: a dash flies over the low ledges
   pos.x = Math.max(-HALF_X + r, Math.min(HALF_X - r, pos.x));
   pos.z = Math.max(-HALF_Z + r, Math.min(HALF_Z - r, pos.z));
-  for (const o of OBSTACLES) { const p = circleVsRect(pos.x, pos.z, r, o); if (p) { pos.x += p[0]; pos.z += p[1]; } }
+  for (const o of OBSTACLES) { if (hopping && o.low) continue; const p = circleVsRect(pos.x, pos.z, r, o); if (p) { pos.x += p[0]; pos.z += p[1]; } }
 }
 function freeSpot(r, from, minDist) {
   for (let i = 0; i < 80; i++) {
@@ -976,7 +999,7 @@ function ventSpot(seed, cycle, obs) {
   return { x: 6, z: -3 };
 }
 let ventSeed = 1;
-function ventSync(tm) { if (tm < VENT.at) return; const v = ventSpot(state === 'mp' ? mp.round : ventSeed, Math.floor((tm - VENT.at) / VENT.every), MAPS[Math.max(0, mapIdx)].obs); VENT.x = v.x; VENT.z = v.z; ventMesh.position.set(v.x, 0, v.z); }
+function ventSync(tm) { if (tm < VENT.at) return; const v = ventSpot(state === 'mp' ? mp.round : ventSeed, Math.floor((tm - VENT.at) / VENT.every), MAPS[Math.max(0, mapIdx)].obs); VENT.x = v.x; VENT.z = v.z; ventMesh.position.set(v.x, heightAt(v.x, v.z), v.z); }
 let ventLast = 0, ventSteam = 0, ventWarned = false;
 const ventMesh = (() => {
   const g = new THREE.Group();
@@ -1001,7 +1024,7 @@ function ventTick(dt) {
     ventSteam += dt * (vp === 2 ? 90 : 14);
     while (ventSteam > 1) {
       ventSteam--; const a = rnd(0, 6.28), r = Math.sqrt(Math.random()) * VENT.r * (vp === 2 ? 0.95 : 0.5);
-      emit(_p.set(VENT.x + Math.cos(a) * r, 0.1, VENT.z + Math.sin(a) * r), _v.set(rnd(-0.3, 0.3), vp === 2 ? rnd(4, 7) : rnd(1, 2), rnd(-0.3, 0.3)), vp === 2 ? 0xffffff : 0xdddddd, vp === 2 ? 0.2 : 0.1, vp === 2 ? 0.9 : 1.2, -1, 1);
+      emit(_p.set(VENT.x + Math.cos(a) * r, 0.1 + ventMesh.position.y, VENT.z + Math.sin(a) * r), _v.set(rnd(-0.3, 0.3), vp === 2 ? rnd(4, 7) : rnd(1, 2), rnd(-0.3, 0.3)), vp === 2 ? 0xffffff : 0xdddddd, vp === 2 ? 0.2 : 0.1, vp === 2 ? 0.9 : 1.2, -1, 1);
     }
   }
 }
@@ -1019,7 +1042,7 @@ const spillTex = canvasTex(256, 256, (g, w, h) => {
 });
 function mkSpill(x, z, r) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(r * 2.3, r * 2.3), new THREE.MeshBasicMaterial({ map: spillTex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
-  m.rotation.set(-Math.PI / 2, 0, rnd(0, 6.28)); m.position.set(x, 0.025, z); m.scale.setScalar(0.001);
+  m.rotation.set(-Math.PI / 2, 0, rnd(0, 6.28)); m.position.set(x, 0.025 + heightAt(x, z), z); m.scale.setScalar(0.001);
   scene.add(m); const s = { m, x, z, r: r * 0.9, age: 0, life: 16 }; spills.push(s); return s;
 }
 function addSpill() {
@@ -1061,7 +1084,7 @@ function addEnemy(type, at, sleep = 0) {
 function addPickup() {
   if (pickups.length >= 2) return;
   const rr = gRng(), p = makePickup(rr < 0.4 ? 'coffee' : rr < 0.75 ? 'claim' : 'shield');
-  p.position.copy(freeSpot(0.6)); p.scale.setScalar(0.001); scene.add(p); pickups.push(p);
+  p.position.copy(freeSpot(0.6)); p.position.y = heightAt(p.position.x, p.position.z); p.scale.setScalar(0.001); scene.add(p); pickups.push(p);
 }
 function resetWorld(sleep) {
   for (const e of enemies) scene.remove(e);
@@ -1204,7 +1227,8 @@ function movePlayer(dt) {
   player.userData.moving = len > 0.05 || dashT > 0 || Math.hypot(svx, svz) > 0.8;
   player.position.x += svx * dt; player.position.z += svz * dt;
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
-  resolve(player.position, PLAYER_R);
+  if (dashT <= 0) for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } // landed inside a ledge: finish the hop
+  resolve(player.position, PLAYER_R, dashT > 0);
   pvx = (player.position.x - ox) / Math.max(dt, 0.001); pvz = (player.position.z - oz) / Math.max(dt, 0.001);
   boost = Math.max(0, boost - dt); freeze = Math.max(0, freeze - dt);
 }
@@ -1423,6 +1447,8 @@ function update(dt) {
 // ---------- Visual animation (always) ----------
 const dummy = new THREE.Vector3();
 function animate(dt) {
+  // terrain height: smooth up/down the ramp, a little hop during dashes
+  { const hop = dashT > 0 && (state === 'play' || state === 'mp') ? Math.sin(clamp01(1 - dashT / 0.2) * Math.PI) * 0.5 : 0; player.position.y += (heightAt(player.position.x, player.position.z) + hop - player.position.y) * Math.min(1, dt * 16); }
   // player rig
   const pu = player.userData, moving = pu.moving && (state === 'play' || state === 'mp');
   let df = ((facing - player.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -1434,13 +1460,14 @@ function animate(dt) {
   // face: blinks, and gasps when a pastry is close
   pu.blink -= dt; pu.eyes.scale.y = pu.blink < 0 && pu.blink > -0.12 ? 0.1 : 1; if (pu.blink < -0.12) pu.blink = rnd(1.5, 4.5);
   const scared = state === 'play' && dangerLevel > 0.5; pu.smile.visible = !scared; pu.gasp.visible = scared; pu.brows.forEach((b, i) => { b.position.y = scared ? 0.14 : 0.115; b.rotation.z = (i ? -1 : 1) * (scared ? -0.3 : 0.12); });
-  playerRing.position.x = player.position.x; playerRing.position.z = player.position.z;
+  playerRing.position.x = player.position.x; playerRing.position.z = player.position.z; playerRing.position.y = 0.05 + heightAt(player.position.x, player.position.z);
   playerRing.material.opacity = 0.65 + Math.sin(time * 5) * 0.2;
   playerRing.material.color.set(boost > 0 ? 0xffc27a : 0x6fe0ff).multiplyScalar(1.6);
 
   // pastries
   for (const e of enemies) {
     const u = e.userData, frozen = freeze > 0 && u.sleep <= 0;
+    { const hy = heightAt(e.position.x, e.position.z); if (hy > 0 || e.position.y > 0.1) e.position.y = hy; }
     if (u.sleep > 0) {
       u.inner.scale.set(1 + Math.sin(time * 2) * 0.02, 1 + Math.sin(time * 2) * 0.03, 1 + Math.sin(time * 2) * 0.02);
       u.inner.rotation.z = isFinite(u.sleep) && u.sleep < 0.9 ? Math.sin(time * 50) * 0.08 : 0;
@@ -1694,7 +1721,7 @@ function onSnapshot(s) {
   const kSeen = new Set();
   for (const [id, kind, x, z] of s.k) {
     kSeen.add(id);
-    if (!mp.picks.has(id)) { const p = makePickup(kind === 2 ? 'shield' : kind ? 'claim' : 'coffee'); p.position.set(x, 0, z); p.scale.setScalar(0.001); scene.add(p); mp.picks.set(id, p); }
+    if (!mp.picks.has(id)) { const p = makePickup(kind === 2 ? 'shield' : kind ? 'claim' : 'coffee'); p.position.set(x, heightAt(x, z), z); p.scale.setScalar(0.001); scene.add(p); mp.picks.set(id, p); }
   }
   for (const [id, p] of mp.picks) if (!kSeen.has(id)) { scene.remove(p); mp.picks.delete(id); }
   pickups = [...mp.picks.values()];
@@ -1816,6 +1843,7 @@ function drawMini() {
   const W = miniC.width, H = miniC.height, sx = x => (x + HALF_X) / (HALF_X * 2) * W, sz = z => (z + HALF_Z) / (HALF_Z * 2) * H, dot = (x, z, r, c) => { miniG.fillStyle = c; miniG.beginPath(); miniG.arc(sx(x), sz(z), r, 0, 6.3); miniG.fill(); };
   miniG.clearRect(0, 0, W, H); miniG.fillStyle = 'rgba(20,10,6,.55)'; miniG.fillRect(0, 0, W, H);
   miniG.fillStyle = 'rgba(255,241,214,.28)'; for (const o of MAPS[Math.max(0, mapIdx)].obs) miniG.fillRect(sx(o.x - o.w / 2), sz(o.z - o.d / 2), o.w / (HALF_X * 2) * W, o.d / (HALF_Z * 2) * H);
+  if (DECK) { miniG.fillStyle = 'rgba(255,210,122,.16)'; miniG.fillRect(sx(DECK.x0), sz(DECK.z0), (DECK.ramp.x1 - DECK.x0) / (HALF_X * 2) * W, (DECK.z1 - DECK.z0) / (HALF_Z * 2) * H); miniG.fillRect(sx(DECK.ramp.x0), sz(DECK.z1), (DECK.ramp.x1 - DECK.ramp.x0) / (HALF_X * 2) * W, (DECK.ramp.z1 - DECK.z1) / (HALF_Z * 2) * H); }
   if (cartOn) { miniG.fillStyle = 'rgba(232,196,58,.7)'; miniG.fillRect(sx(cartObs.x - 1), sz(cartObs.z - 0.5), 2 / (HALF_X * 2) * W, 1 / (HALF_Z * 2) * H); }
   if (ventPhase(mp.tm + (performance.now() - mp.tmAt) / 1000) > 0) { miniG.strokeStyle = 'rgba(255,90,42,.9)'; miniG.lineWidth = 2; miniG.beginPath(); miniG.arc(sx(VENT.x), sz(VENT.z), VENT.r / (HALF_X * 2) * W, 0, 6.3); miniG.stroke(); }
   for (const p of mp.picks.values()) dot(p.position.x, p.position.z, 2.5, '#' + p.userData.color.toString(16).padStart(6, '0'));
@@ -1839,6 +1867,7 @@ function updateMP(dt) {
   for (const r of mp.remotes.values()) {
     const g = r.g, ox = g.position.x, oz = g.position.z;
     g.position.x += (r.tx - ox) * k; g.position.z += (r.tz - oz) * k;
+    g.position.y += (heightAt(g.position.x, g.position.z) - g.position.y) * Math.min(1, dt * 14);
     g.rotation.y += angDiff(r.tr, g.rotation.y) * Math.min(1, dt * 12);
     const sp = Math.hypot(g.position.x - ox, g.position.z - oz) / Math.max(dt, 0.001); r.speed += (sp - r.speed) * Math.min(1, dt * 8);
     const pu = g.userData, mv = r.speed > 0.8, sw = mv ? Math.sin(time * (r.speed > 6 ? 22 : 15)) : 0;
