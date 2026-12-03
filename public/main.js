@@ -1134,6 +1134,13 @@ document.querySelectorAll('#mapPick button').forEach(b => { b.onclick = () => { 
 markMap();
 $('startBtn').onclick = start;
 $('againBtn').onclick = () => { if (!over_lock) start(); };
+$('menuBtn').onclick = () => { // back to the main menu from the claimed screen
+  if (over_lock) return;
+  state = 'menu'; stopMusic(); startMusic(true); dangerLevel = 0; boost = freeze = 0;
+  $('over').classList.add('hidden'); $('start').classList.remove('hidden'); menuUI(true); $('hud').classList.add('hidden');
+  player.visible = true; playerRing.visible = true; $('bubble').classList.remove('show');
+  setMap(soloMap); resetWorld(Infinity); loadBoard();
+};
 
 // ---------- Logic update (play only) ----------
 // player input, dash, spill sliding and wall/obstacle collision (shared by single player and the arena)
