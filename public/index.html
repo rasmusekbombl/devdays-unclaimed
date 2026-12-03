@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<!-- the import map must come before any module preload/script -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>UNCLAIMED – the last pastry wants you</title>
+<meta name="description" content="Every office has one: the last pastry nobody dares to take. Run, dash and claim your way through the kitchen. Play solo or in the multiplayer arena.">
+<meta name="theme-color" content="#1b110d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="UNCLAIMED – the last pastry wants you">
+<meta property="og:description" content="Every office has one: the last pastry nobody dares to take. Today it got tired of waiting. Play solo or in the multiplayer arena.">
+<meta property="og:image" content="https://unclaimed-2f6.pages.dev/og2.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://unclaimed-2f6.pages.dev/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="UNCLAIMED – the last pastry wants you">
+<meta name="twitter:description" content="Every office has one: the last pastry nobody dares to take. Today it got tired of waiting.">
+<meta name="twitter:image" content="https://unclaimed-2f6.pages.dev/og2.jpg">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/build/three.module.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/postprocessing/OutputPass.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/geometries/RoundedBoxGeometry.js">
+<link rel="modulepreload" href="https://unpkg.com/three@0.160.0/examples/jsm/environments/RoomEnvironment.js">
+<link rel="modulepreload" href="main.js">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #fff1d6; --gold: #ffcf8a; --pink: #ff3d9a; --red: #e0283c; --green: #25c57a; --ink: #2a1610; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #1b110d; font-family: "Nunito", "Segoe UI", system-ui, sans-serif; color: var(--cream); touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  .display { font-family: "Bowlby One", Impact, "Arial Black", sans-serif; }
+
+  /* vignette + grain over the 3D view */
+  #vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 55%, rgba(10, 4, 2, .55) 100%); }
+
+  #tint, #danger { position: fixed; inset: 0; pointer-events: none; transition: opacity .3s, background .3s; }
+  #danger { background: radial-gradient(ellipse at center, transparent 40%, rgba(230, 30, 50, .65) 100%); opacity: 0; transition: opacity .12s; }
+  #tint.boost { background: radial-gradient(ellipse at center, transparent 50%, rgba(255, 170, 60, .3) 100%); }
+  #tint.claim { background: radial-gradient(ellipse at center, rgba(37,197,122,.06) 30%, rgba(37, 197, 122, .38) 100%); }
+
+  .pop { position: fixed; z-index: 5; transform: translate(-50%, -50%); font-family: "Bowlby One", Impact, sans-serif; font-size: 22px; letter-spacing: 1px; white-space: nowrap; pointer-events: none; text-shadow: 0 3px 0 rgba(0,0,0,.5), 0 0 14px currentColor; animation: floatUp 1s ease-out forwards; color: #fff; }
+  .pop.warn { color: #ffe066; } .pop.good { color: #5dffab; font-size: 28px; } .pop.gold { color: var(--gold); }
+  @keyframes floatUp { 0% { opacity: 0; transform: translate(-50%, -20%) scale(.5); } 15% { opacity: 1; transform: translate(-50%, -60%) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -220%) scale(1); } }
+
+  #warning { position: fixed; left: 0; right: 0; top: 26%; display: none; flex-direction: column; align-items: center; gap: 4px; padding: 16px 10px; text-align: center; pointer-events: none; z-index: 6;
+             background: repeating-linear-gradient(-45deg, rgba(200,20,40,.88) 0 22px, rgba(40,6,10,.9) 22px 44px); border-block: 4px solid #ffe066; animation: warnBlink .45s steps(2) infinite; }
+  #warning.on { display: flex; }
+  #waitBanner { position: fixed; left: 50%; top: 92px; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 4px; padding: 10px 20px; border-radius: 20px; text-align: center; background: rgba(20,10,6,.82); border: 2px solid var(--gold); backdrop-filter: blur(6px); pointer-events: none; z-index: 5; width: min(88vw, 420px); }
+  #waitBanner.on { display: flex; }
+  #waitBanner b { font-family: "Bowlby One", Impact, sans-serif; font-weight: 400; font-size: clamp(20px, 5vw, 30px); color: var(--gold); letter-spacing: 3px; }
+  #waitBanner span { font-weight: 800; font-size: 14px; opacity: .9; }
+  #warning b { font-family: "Bowlby One", Impact, sans-serif; font-weight: 400; font-size: clamp(26px, 6vw, 56px); color: #ffe066; letter-spacing: 4px; text-shadow: 0 3px 0 #000; }
+  #warning span { font-weight: 900; letter-spacing: 4px; font-size: clamp(13px, 2.6vw, 20px); text-shadow: 0 2px 0 #000; }
+  @keyframes warnBlink { 50% { filter: brightness(1.5); } }
+  #dash { position: fixed; left: 22px; bottom: 26px; width: 150px; font-weight: 900; font-size: 12px; letter-spacing: 2px; display: none; pointer-events: none; text-shadow: 0 2px 4px #0008; }
+  #dash kbd { font: inherit; padding: 1px 6px; margin-left: 4px; border-radius: 5px; border: 2px solid rgba(255,241,214,.5); font-size: 10px; }
+  #dash .bar { height: 8px; margin-top: 6px; border-radius: 5px; background: rgba(0,0,0,.45); overflow: hidden; border: 2px solid rgba(255,241,214,.35); }
+  #dash i { display: block; height: 100%; background: #6fe0ff; transform-origin: left; transform: scaleX(0); }
+  #dash.ready i { box-shadow: 0 0 12px #6fe0ff; }
+  #dash.ready span { color: #6fe0ff; }
+  #muteBtn { position: fixed; right: 16px; bottom: 16px; width: 44px; height: 44px; padding: 0; font-size: 20px; letter-spacing: 0; border-radius: 50%; background: rgba(20,10,6,.7); box-shadow: none; border: 2px solid rgba(255,241,214,.35); color: var(--cream); }
+  #dashBtn { display: none; position: fixed; right: 22px; bottom: 80px; width: 92px; height: 92px; padding: 0; border-radius: 50%; font-size: 16px; letter-spacing: 1px; background: rgba(111,224,255,.25); color: #d9f6ff; border: 3px solid #6fe0ff; box-shadow: none; }
+  @media (pointer: coarse) { #dashBtn.live { display: block; } }
+
+  /* ---------- HUD ---------- */
+  #hud { position: fixed; top: 0; left: 0; right: 0; padding: 16px 22px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; transition: opacity .4s; }
+  #hud.hidden { opacity: 0; }
+  .score-box { line-height: 1; text-shadow: 0 3px 0 rgba(0,0,0,.35); }
+  .score-box small { display: block; font-size: 12px; letter-spacing: 3px; font-weight: 900; opacity: .7; margin-bottom: 4px; }
+  #score { font-size: clamp(34px, 6vw, 56px); color: var(--gold); }
+  #meta { margin-top: 6px; font-weight: 800; font-size: 14px; opacity: .85; }
+  #best { font-weight: 900; font-size: 13px; letter-spacing: 2px; opacity: .7; text-align: right; }
+  #buffs { position: fixed; top: 18px; left: 50%; transform: translateX(-50%); display: flex; gap: 10px; pointer-events: none; }
+  .buff { display: none; min-width: 150px; padding: 7px 14px 9px; border-radius: 14px; font-weight: 900; font-size: 13px; letter-spacing: 2px; background: rgba(20, 10, 6, .72); border: 2px solid var(--gold); backdrop-filter: blur(4px); }
+  .buff.on { display: block; animation: pop .25s ease-out; }
+  .buff i { display: block; height: 5px; margin-top: 6px; border-radius: 3px; background: currentColor; transform-origin: left; }
+  #buffSpeed { color: var(--gold); border-color: var(--gold); }
+  #buffClaim { color: var(--green); border-color: var(--green); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  #bubble { position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 20px); max-width: min(88vw, 560px); padding: 11px 22px; border-radius: 22px; background: var(--cream); color: var(--ink); font-weight: 900; font-size: clamp(15px, 2.6vw, 20px); text-align: center; box-shadow: 0 6px 0 rgba(0,0,0,.35); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; }
+  #bubble.show { opacity: 1; transform: translate(-50%, 0); }
+  #bubble.good { background: #c8ffe3; }
+
+  #stick { position: fixed; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; border: 3px solid rgba(255, 241, 214, .5); background: rgba(255, 241, 214, .08); pointer-events: none; display: none; }
+  #stick b { position: absolute; width: 44px; height: 44px; left: 33px; top: 33px; border-radius: 50%; background: rgba(255, 241, 214, .65); }
+
+  /* ---------- Screens ---------- */
+  .screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; padding: 6vh 20px 7vh; text-align: center; transition: opacity .5s; }
+  .screen.hidden { opacity: 0; pointer-events: none; }
+  #start { justify-content: space-between; background: linear-gradient(to bottom, rgba(12,5,3,.78), rgba(12,5,3,0) 36%, rgba(12,5,3,0) 50%, rgba(12,5,3,.8)); }
+  .eyebrow { letter-spacing: 6px; font-weight: 900; font-size: clamp(11px, 2vw, 14px); color: var(--gold); opacity: .9; }
+  h1 { margin: 6px 0 0; font-weight: 400; font-size: clamp(54px, 13vw, 150px); line-height: .95; color: #ffd6ec; letter-spacing: 3px;
+       text-shadow: 0 0 10px var(--pink), 0 0 32px var(--pink), 0 0 70px rgba(255,61,154,.6), 0 6px 0 #7a1747; animation: flicker 5s infinite; }
+  @keyframes flicker { 0%, 18%, 22%, 62%, 64%, 100% { opacity: 1; } 20%, 63% { opacity: .55; } }
+  .tag { display: inline-block; margin-top: 18px; padding: 6px 20px; border-radius: 10px; background: var(--red); color: #fff; letter-spacing: 3px; font-size: clamp(12px, 2.4vw, 18px); transform: rotate(-3deg); border: 3px solid #fff; box-shadow: 0 5px 0 rgba(0,0,0,.35); }
+  .bottom { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+  .panel { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(88vw, 320px); padding: 12px 16px 10px; border-radius: 22px; background: linear-gradient(rgba(34,16,10,.72), rgba(18,8,5,.78)); border: 2px solid rgba(255,241,214,.2); box-shadow: 0 12px 36px rgba(0,0,0,.45); backdrop-filter: blur(6px); }
+  .panel .lead { display: none; }
+  .panel #nameInput { width: 100%; font-size: 15px; padding: 8px 14px; border-width: 2px; }
+  .panel button { width: 100%; padding: 8px 16px; }
+  .panel #startBtn { font-size: 20px; padding: 10px 16px; box-shadow: 0 4px 0 #a8672f, 0 8px 20px rgba(0,0,0,.4); }
+  .panel button.secondary { font-size: 13px; padding: 7px 14px; margin: 0; letter-spacing: 2px; }
+  .panel .keys { font-size: 12px; }
+  .panel .keys:empty { display: none; }
+  .howto { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; max-width: min(94vw, 640px); }
+  .howto span { padding: 4px 10px; border-radius: 20px; background: rgba(12,5,3,.6); border: 1px solid rgba(255,241,214,.18); font-size: 12px; font-weight: 800; letter-spacing: 1px; color: rgba(255,241,214,.85); }
+  .howto kbd { display: inline-block; padding: 0 5px; margin-right: 1px; border-radius: 4px; border: 1.5px solid rgba(255,241,214,.5); font: inherit; font-size: 11px; }
+  .lead { max-width: 560px; margin: 0; font-size: clamp(15px, 2.6vw, 19px); font-weight: 800; line-height: 1.45; text-shadow: 0 2px 8px #000; }
+  button { font: inherit; font-weight: 900; font-size: clamp(20px, 3.4vw, 26px); letter-spacing: 3px; padding: 14px 54px; border: 0; border-radius: 60px; background: linear-gradient(#ffe2a8, #ffbd5e); color: #4a2410; cursor: pointer; box-shadow: 0 6px 0 #a8672f, 0 12px 30px rgba(0,0,0,.45); transition: transform .1s; }
+  button:hover { transform: translateY(-2px) scale(1.03); }
+  button:active { transform: translateY(4px); box-shadow: 0 2px 0 #a8672f; }
+  #startBtn { animation: pulse 1.6s ease-in-out infinite; }
+  button.secondary { font-size: clamp(14px, 2.4vw, 17px); padding: 9px 28px; margin-top: -4px; background: rgba(20,10,6,.75); color: #ffd6ec; border: 3px solid var(--pink); box-shadow: 0 0 18px rgba(255,61,154,.55), 0 5px 0 #7a1747; }
+  #mpBoard { position: fixed; right: 16px; top: 74px; width: 230px; display: none; padding: 10px 12px 8px; pointer-events: none; }
+  #mpBoard.on { display: block; }
+  #mpBoard .lb h3, #mpBoard h3 { font-size: 12px; }
+  #mpBoard ol { font-size: 13px; }
+  #leaveBtn { display: none; position: fixed; right: 16px; top: 18px; font-size: 12px; letter-spacing: 2px; padding: 8px 16px; box-shadow: 0 3px 0 #a8672f; z-index: 4; }
+  #leaveBtn.on { display: block; }
+  #mpResults li span:nth-child(3) { flex: none; width: 56px; text-align: right; }
+  #mpResults li span:nth-child(4) { width: 70px; text-align: right; opacity: .7; }
+  @media (max-width: 700px), (pointer: coarse) { #mpBoard { width: 160px; top: 58px; right: 8px; padding: 8px 10px 6px; } #mpBoard ol { font-size: 12px; } }
+  @keyframes pulse { 50% { transform: scale(1.06); } }
+  .keys { font-size: 13px; font-weight: 800; letter-spacing: 1px; opacity: .75; }
+  .keys kbd { display: inline-block; padding: 2px 8px; margin: 0 1px; border-radius: 6px; border: 2px solid rgba(255,241,214,.5); font: inherit; }
+
+  #over { justify-content: center; gap: 8px; background: radial-gradient(ellipse at center, rgba(25,5,8,.72), rgba(10,3,3,.92)); }
+  .stamp { font-size: clamp(44px, min(12vw, 17vh), 150px); line-height: 1; color: var(--red); border: .09em solid var(--red); border-radius: .14em; padding: .04em .2em .1em; transform: rotate(-7deg); opacity: .0; letter-spacing: 4px; text-shadow: 0 0 40px rgba(224,40,60,.5); }
+  #over:not(.hidden) .stamp { animation: stamp .55s cubic-bezier(.2, 1.6, .4, 1) forwards; }
+  @keyframes stamp { 0% { opacity: 0; transform: rotate(-7deg) scale(3.2); } 100% { opacity: .95; transform: rotate(-7deg) scale(1); } }
+  #overLine { margin: 14px 0 4px; font-size: clamp(18px, 3.4vw, 28px); font-weight: 900; }
+  #overKiller { margin: 0; opacity: .7; font-weight: 800; }
+  .stats { display: flex; gap: 12px; margin: 18px 0 8px; flex-wrap: wrap; justify-content: center; }
+  .stat { min-width: 120px; padding: 10px 18px; border-radius: 14px; background: rgba(255,241,214,.09); border: 2px solid rgba(255,241,214,.2); }
+  .stat small { display: block; font-size: 11px; letter-spacing: 3px; opacity: .7; font-weight: 900; }
+  .stat b { font-size: 30px; font-weight: 400; color: var(--gold); }
+  .overBtns { display: flex; gap: 12px; align-items: center; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .overBtns .secondary { margin: 0; }
+  #newBest { color: var(--green); font-weight: 900; letter-spacing: 3px; height: 22px; }
+
+  .credit { margin-top: 2px; font-weight: 900; font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); opacity: .85; text-shadow: 0 2px 6px #000; }
+
+  /* name + leaderboard */
+  #nameInput { font: inherit; font-weight: 900; font-size: 18px; letter-spacing: 2px; text-align: center; text-transform: uppercase; width: 230px; padding: 11px 16px; border-radius: 40px; border: 3px solid rgba(255,241,214,.5); background: rgba(20,10,6,.7); color: var(--cream); outline: none; }
+  #nameInput:focus { border-color: var(--gold); }
+  #nameInput::placeholder { color: rgba(255,241,214,.45); }
+  #nameInput.err { animation: shakeX .35s; border-color: var(--red); }
+  @keyframes shakeX { 25% { transform: translateX(-8px); } 75% { transform: translateX(8px); } }
+  .lb { background: rgba(20, 10, 6, .72); border: 2px solid rgba(255,241,214,.25); border-radius: 18px; padding: 14px 18px 12px; backdrop-filter: blur(5px); text-align: left; }
+  .lb h3 { margin: 0 0 8px; font-weight: 400; font-size: 15px; letter-spacing: 3px; color: var(--gold); text-align: center; }
+  .lb ol { list-style: none; margin: 0; padding: 0; font-weight: 800; font-size: 14px; }
+  .lb li { display: flex; gap: 10px; padding: 3px 6px; border-radius: 8px; }
+  .lb li span:nth-child(1) { width: 22px; opacity: .55; }
+  .lb li span:nth-child(2) { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .lb li span:nth-child(3) { color: var(--gold); }
+  .lb li.me { background: rgba(37,197,122,.25); outline: 2px solid var(--green); }
+  .lb li.note { justify-content: center; opacity: .6; font-weight: 700; }
+  #lbStart { position: fixed; right: 24px; top: 50%; transform: translateY(-50%); width: 270px; }
+  #lbOver { width: min(92vw, 340px); margin-top: 6px; }
+  #rankLine { font-weight: 900; letter-spacing: 2px; color: var(--green); min-height: 20px; margin-top: 4px; }
+  @media (max-width: 900px) { #lbStart { display: none; } }
+  @media (max-height: 760px) { #over .stat b { font-size: 24px; } #lbOver { display: none; } }
+  /* loading screen */
+  #loading { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; background: #1b110d; transition: opacity .6s .1s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading .lt { font-size: clamp(44px, 11vw, 120px); color: #ffd6ec; text-shadow: 0 0 10px var(--pink), 0 0 32px var(--pink), 0 5px 0 #7a1747; letter-spacing: 3px; animation: flicker 3s infinite; }
+  .lbar { width: min(60vw, 320px); height: 10px; border-radius: 6px; background: rgba(255,241,214,.12); overflow: hidden; }
+  .lbar i { display: block; height: 100%; width: 40%; border-radius: 6px; background: linear-gradient(90deg, #ffbd5e, #ff3d9a); animation: slide 1.1s ease-in-out infinite; }
+  @keyframes slide { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+  #loadMsg { margin: 0; font-weight: 800; letter-spacing: 2px; font-size: 14px; opacity: .8; text-align: center; padding: 0 20px; }
+
+  /* quick chat + leaderboard tabs */
+  #mpBoard h3 { letter-spacing: 2px; font-size: 11px; }
+  #chat { display: none; position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); gap: 6px; z-index: 4; flex-wrap: wrap; justify-content: center; max-width: 96vw; }
+  #chat.on { display: flex; }
+  #chat button { font-size: 13px; letter-spacing: 0; padding: 7px 12px; border-radius: 20px; margin: 0; box-shadow: 0 3px 0 #a8672f; }
+  #chat kbd { font: inherit; opacity: .55; margin-right: 2px; }
+  .tabs { display: flex; gap: 6px; justify-content: center; margin: 0 0 8px; }
+  .tabs button { font-size: 11px; letter-spacing: 2px; padding: 5px 14px; margin: 0; border-radius: 14px; background: rgba(255,241,214,.1); color: var(--cream); box-shadow: none; border: 2px solid rgba(255,241,214,.25); }
+  .tabs button.on { background: var(--gold); color: #4a2410; border-color: var(--gold); }
+  #lbStart .tabs button { transform: none; }
+  #mpRecords li span:nth-child(3) { flex: none; width: 56px; text-align: right; }
+  body.mpmode #best { display: none; }
+  @media (max-width: 700px), (pointer: coarse) {
+    #leaveBtn { right: 8px; top: 12px; font-size: 11px; padding: 7px 12px; }
+    #buffs { left: 22px; top: 104px; transform: none; flex-direction: column; gap: 6px; }
+    .buff { min-width: 130px; padding: 5px 10px 7px; font-size: 11px; }
+    #chat { left: 8px; transform: none; bottom: 62px; justify-content: flex-start; max-width: calc(100vw - 136px); gap: 5px; }
+    #chat button { font-size: 11px; padding: 6px 9px; }
+    #chat kbd { display: none; }
+    #dashBtn { width: 80px; height: 80px; right: 16px; bottom: 72px; }
+    #muteBtn { right: 20px; bottom: 16px; width: 40px; height: 40px; font-size: 18px; }
+    #dash { left: 16px; bottom: 20px; }
+  }
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="display lt">UNCLAIMED</div>
+  <div class="lbar"><i></i></div>
+  <p id="loadMsg">Warming up the oven…</p>
+</div>
+<script>
+  // if the game takes long to start (slow connection) or fails, say something instead of staying blank
+  setTimeout(function () { var l = document.getElementById('loading'), m = document.getElementById('loadMsg'); if (l && m && !l.classList.contains('done')) m.textContent = 'Still loading… slow connection? Give it a moment, or reload.'; }, 10000);
+  window.addEventListener('error', function () { var m = document.getElementById('loadMsg'), l = document.getElementById('loading'); if (m && l && !l.classList.contains('done')) m.textContent = 'Something went wrong loading the game. Check your connection and reload.'; });
+</script>
+<div id="vignette"></div>
+<div id="tint"></div>
+<div id="danger"></div>
+
+<div id="hud" class="hidden">
+  <div class="score-box">
+    <small>SCORE</small>
+    <div id="score" class="display">0</div>
+    <div id="meta"></div>
+  </div>
+  <div id="best"></div>
+</div>
+<div id="buffs">
+  <div id="buffSpeed" class="buff">☕ COFFEE RUSH<i></i></div>
+  <div id="buffClaim" class="buff">CLAIMED!<i></i></div>
+</div>
+<div id="warning"><b>⚠ WARNING ⚠</b><span>THE GIANT PRINCESS CAKE IS COMING</span></div>
+<div id="bubble"></div>
+<div id="dash"><span id="dashLabel">DASH <kbd>SPACE</kbd></span><div class="bar"><i id="dashFill"></i></div></div>
+<aside id="mpBoard" class="lb"><h3 class="display">ARENA · <span id="mpCount">0</span> ONLINE</h3><ol id="mpList"></ol></aside>
+<button id="leaveBtn">LEAVE ARENA</button>
+<div id="chat"><button data-c="0"><kbd>1</kbd> Run!</button><button data-c="1"><kbd>2</kbd> Claim it!</button><button data-c="2"><kbd>3</kbd> Help!</button><button data-c="3"><kbd>4</kbd> Nice one!</button><button data-c="4"><kbd>5</kbd> Sorry!</button></div>
+<div id="mpOver" class="screen hidden" style="justify-content:center;background:rgba(10,4,2,.7)">
+  <h1 class="display" style="font-size:clamp(34px,7vw,76px)" id="mpOverTitle">ROUND OVER</h1>
+  <p class="lead" id="mpOverLine">Everybody got claimed.</p>
+  <div class="lb" style="width:min(94vw,460px)"><ol id="mpResults"></ol></div>
+  <div class="lb" style="width:min(94vw,460px);margin-top:10px"><h3 class="display">ARENA RECORDS</h3><ol id="mpRecords"></ol></div>
+  <div class="keys" id="mpCountdown" style="margin-top:14px;font-size:15px"></div>
+</div>
+<button id="dashBtn" aria-label="Dash">DASH</button>
+<button id="muteBtn" aria-label="Mute">🔊</button>
+<div id="pause" class="screen hidden" style="justify-content:center;background:rgba(10,4,2,.78)">
+  <h1 class="display" style="font-size:clamp(44px,10vw,110px)">PAUSED</h1>
+  <p class="lead">Take your time. The bun isn't going anywhere.</p>
+  <p class="keys">Click or press P / Esc to resume</p>
+</div>
+<div id="waitBanner"><b>ROUND IN PROGRESS</b><span>You join automatically when the next round starts.<br>Enjoy the show until then.</span></div>
+<div id="stick"><b></b></div>
+
+<div id="start" class="screen">
+  <div>
+    <div class="eyebrow">THE OFFICE KITCHEN. 3:00 PM.</div>
+    <h1 class="display">UNCLAIMED</h1>
+    <div class="tag display">LAST ONE · NOBODY TOOK IT</div>
+  </div>
+  <div class="bottom">
+    <div class="panel">
+      <p class="lead">Every office has one: the last pastry nobody dares to take.<br>Today it got tired of waiting.</p>
+      <input id="nameInput" maxlength="12" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
+      <button id="startBtn">PLAY</button>
+      <button id="mpBtn" class="secondary">MULTIPLAYER ARENA</button>
+      <div class="keys" id="mpStatus" style="min-height:16px"></div>
+      <div class="keys" id="startBest"></div>
+    </div>
+    <div class="howto">
+      <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move</span>
+      <span><kbd>SPACE</kbd> dash</span>
+      <span>☕ speed</span>
+      <span>CLAIM = freeze</span>
+      <span>near miss = bonus</span>
+    </div>
+    <div class="credit">Built by Carlos, Tommy &amp; Rasmus</div>
+  </div>
+</div>
+
+<aside id="lbStart" class="lb">
+  <h3 class="display">TOP UNCLAIMERS</h3>
+  <div class="tabs"><button class="on" data-tab="solo">SOLO</button><button data-tab="arena">ARENA</button></div>
+  <ol id="lbStartList"></ol>
+</aside>
+
+<div id="over" class="screen hidden">
+  <div class="stamp display">CLAIMED</div>
+  <div id="overLine">You didn't claim it. It claimed you.</div>
+  <p id="overKiller"></p>
+  <div class="stats">
+    <div class="stat"><small>SCORE</small><b class="display" id="oScore">0</b></div>
+    <div class="stat"><small>SURVIVED</small><b class="display" id="oTime">0s</b></div>
+    <div class="stat"><small>CLAIMS</small><b class="display" id="oClaims">0</b></div>
+  </div>
+  <div id="newBest"></div>
+  <div id="rankLine"></div>
+  <div id="lbOver" class="lb"><h3 class="display">TOP UNCLAIMERS</h3><ol id="lbOverList"></ol></div>
+  <div class="overBtns"><button id="againBtn">TRY AGAIN</button><button id="shareBtn" class="secondary">SHARE</button></div>
+</div>
+
+<script src="config.js"></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
