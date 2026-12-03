@@ -1,10 +1,11 @@
 // ---------- Pathfinding: flow fields on a 0.4 grid so pastries walk AROUND furniture ----------
 // (same block lives in public/main.js and worker/src/index.js; tools/test-nav.mjs checks it)
-const NAV = 0.4, NAV_W = Math.round(HALF_X * 2 / NAV) + 1, NAV_H = Math.round(HALF_Z * 2 / NAV) + 1;
+const NAV = 0.4, NAV_W = Math.round(28 / NAV) + 1, NAV_H = Math.round(20 / NAV) + 1; // the arrays fit the biggest room; each room's grid starts at its own corner (-hx,-hz), cells outside it count as walls
 const navGrids = {}, navFields = new Map();
 const NAV_8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 function navBlocked(x, z, r, obs) {
-  if (x < -HALF_X + r || x > HALF_X - r || z < -HALF_Z + r || z > HALF_Z - r) return true;
+  const hx = obs.hx || 10, hz = obs.hz || 7; // room half-sizes ride along on the obstacle list
+  if (x < -hx + r || x > hx - r || z < -hz + r || z > hz - r) return true;
   for (const o of obs) {
     const px = Math.max(o.x - o.w / 2, Math.min(x, o.x + o.w / 2)), pz = Math.max(o.z - o.d / 2, Math.min(z, o.z + o.d / 2));
     if ((x - px) * (x - px) + (z - pz) * (z - pz) < r * r) return true;
@@ -16,19 +17,20 @@ function navClear(ax, az, bx, bz, r, obs) {
   for (let k = 1; k <= n; k++) { const u = k / n; if (navBlocked(ax + (bx - ax) * u, az + (bz - az) * u, r, obs)) return false; }
   return true;
 }
-function navGrid(r, obs, mk) { // which cells a pastry of radius r can stand in (cached per map)
+function navGrid(r, obs, mk) {
+  const ox = obs.hx || 10, oz = obs.hz || 7; // which cells a pastry of radius r can stand in (cached per map)
   const key = mk + ':' + r.toFixed(2);
   let g = navGrids[key];
-  if (!g) { g = navGrids[key] = new Uint8Array(NAV_W * NAV_H); for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) g[i + j * NAV_W] = navBlocked(-HALF_X + i * NAV, -HALF_Z + j * NAV, r + 0.04, obs) ? 0 : 1; }
+  if (!g) { g = navGrids[key] = new Uint8Array(NAV_W * NAV_H); for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) g[i + j * NAV_W] = navBlocked(-ox + i * NAV, -oz + j * NAV, r + 0.04, obs) ? 0 : 1; }
   return { key, g };
 }
-function navField(gk, g, tx, tz, reach) { // walking distance from every cell to the target (BFS from every cell within kill reach), cached per target cell
-  let ti = Math.max(0, Math.min(NAV_W - 1, Math.round((tx + HALF_X) / NAV))), tj = Math.max(0, Math.min(NAV_H - 1, Math.round((tz + HALF_Z) / NAV)));
+function navField(gk, g, tx, tz, reach, ox, oz) { // walking distance from every cell to the target (BFS from every cell within kill reach), cached per target cell
+  let ti = Math.max(0, Math.min(NAV_W - 1, Math.round((tx + ox) / NAV))), tj = Math.max(0, Math.min(NAV_H - 1, Math.round((tz + oz) / NAV)));
   const key = gk + ':' + ti + ',' + tj; let f = navFields.get(key); if (f) return f;
   const seeds = [], span = Math.ceil(reach / NAV) + 1; // every cell the pastry can stand in that is close enough to catch the target
   for (let dj = -span; dj <= span; dj++) for (let di = -span; di <= span; di++) {
     const i = ti + di, j = tj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || !g[i + j * NAV_W]) continue;
-    if (Math.hypot(-HALF_X + i * NAV - tx, -HALF_Z + j * NAV - tz) <= reach) seeds.push(i + j * NAV_W);
+    if (Math.hypot(-ox + i * NAV - tx, -oz + j * NAV - tz) <= reach) seeds.push(i + j * NAV_W);
   }
   if (!seeds.length) { // nothing in reach: aim at the nearest cell it can stand in
     let bi = -1, bj = -1, bd = 1e9;
@@ -51,11 +53,11 @@ function navField(gk, g, tx, tz, reach) { // walking distance from every cell to
 }
 // unit direction a pastry should walk to reach (tx,tz) around the furniture; null = nothing in the way, go straight
 function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
-  const rr = r * 0.97;
+  const rr = r * 0.97, ox = obs.hx || 10, oz = obs.hz || 7;
   if (navClear(ex, ez, tx, tz, rr, obs)) return null;
-  const { key, g } = navGrid(r, obs, mk), f = navField(key, g, tx, tz, reach); if (!f) return null;
+  const { key, g } = navGrid(r, obs, mk), f = navField(key, g, tx, tz, reach, ox, oz); if (!f) return null;
   const dist = f.dist;
-  let ci = Math.max(0, Math.min(NAV_W - 1, Math.round((ex + HALF_X) / NAV))), cj = Math.max(0, Math.min(NAV_H - 1, Math.round((ez + HALF_Z) / NAV)));
+  let ci = Math.max(0, Math.min(NAV_W - 1, Math.round((ex + ox) / NAV))), cj = Math.max(0, Math.min(NAV_H - 1, Math.round((ez + oz) / NAV)));
   if (dist[ci + cj * NAV_W] < 0) { // hugging a wall: step to the nearest cell the field covers
     let bd = 1e9, bi = -1, bj = -1;
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || dist[i + j * NAV_W] < 0) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; bi = i; bj = j; } }
@@ -72,7 +74,7 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
       if (bn < 0 || dist[n] < dist[bn]) { bn = n; bi = a; bj = b; }
     }
     if (bn < 0) break;
-    ci = bi; cj = bj; const px = -HALF_X + ci * NAV, pz = -HALF_Z + cj * NAV;
+    ci = bi; cj = bj; const px = -ox + ci * NAV, pz = -oz + cj * NAV;
     if (fx === null) { fx = px; fz = pz; }
     if (navClear(ex, ez, px, pz, rr, obs)) { wx = px; wz = pz; }
   }
@@ -81,12 +83,13 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
   return [dx / d, dz / d];
 }
 // roles: who each pastry aims at. Buns chase, wieners cut you off, kladd/princess lead long, semlor flank from the side. Close in, everyone just chases.
-function aimAt(type, id, ex, ez, px, pz, vx, vz) {
+function aimAt(type, id, ex, ez, px, pz, vx, vz, obs) {
   const d = Math.hypot(px - ex, pz - ez);
   if (d < 3) return [px + vx * 0.15, pz + vz * 0.15];
   const lead = type === 'wiener' ? 1.1 : type === 'kladd' ? 0.8 : type === 'princess' ? 0.55 : 0;
   let tx = px + vx * lead, tz = pz + vz * lead;
   if (type === 'semla') { const s = (id % 2 ? 1 : -1) * Math.min(3.2, d * 0.45); tx += -(pz - ez) / d * s; tz += (px - ex) / d * s; }
-  return [Math.max(-HALF_X + 0.8, Math.min(HALF_X - 0.8, tx)), Math.max(-HALF_Z + 0.8, Math.min(HALF_Z - 0.8, tz))];
+  const hx = obs.hx || 10, hz = obs.hz || 7;
+  return [Math.max(-hx + 0.8, Math.min(hx - 0.8, tx)), Math.max(-hz + 0.8, Math.min(hz - 0.8, tz))];
 }
 // ---------- end pathfinding ----------

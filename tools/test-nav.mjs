@@ -11,7 +11,7 @@ let fails = 0, worst = 0, runs = 0;
 for (const [mi, m] of MAPS.entries()) {
   for (const [type, r] of Object.entries(R)) {
     const cr = r * 0.8, kill = r * 0.85 + 0.32, pts = [];
-    for (let x = -9; x <= 9; x += 1.5) for (let z = -6; z <= 6; z += 1.5) if (!navBlocked(x, z, 0.4, m.obs)) pts.push([x, z]);
+    for (let x = -(m.obs.hx - 1); x <= m.obs.hx - 1; x += 1.5) for (let z = -(m.obs.hz - 1); z <= m.obs.hz - 1; z += 1.5) if (!navBlocked(x, z, 0.4, m.obs)) pts.push([x, z]);
     const starts = pts.filter(([x, z]) => !navBlocked(x, z, r + 0.3, m.obs)); // spawns need r+0.3 clearance
     let bad = 0, mx = 0;
     for (const [px, pz] of pts) for (const [sx, sz] of starts) {

@@ -86,4 +86,4 @@ node tools/test-nav.mjs     # simulates every pastry type chasing a standing pla
 Run both after changing a map's obstacles. The nav block is kept in `tools/nav-block.js`; copy it into both files if you edit it.
 
 ### Heights (rooftop)
-The rooftop has a raised sun deck with a ramp. Gameplay is still 2D: `heightAt()` in `public/main.js` only sets the y of players, pastries, pickups and steam. The deck edges are low `ledge` obstacles (`low: true`): a dash flies over them, pastries can't and have to use the ramp. Keep the ramp at least ~3.4 wide so the giant cake fits (`check-maps` and `test-nav` verify it).
+The rooftop has a raised sun deck with a ramp. Gameplay is still 2D: `heightAt()` in `public/main.js` only sets the y of players, pastries, pickups and steam. The deck edges are low `ledge` obstacles (`low: true`): a dash from the deck flies over them (a way down and out); the only way up is the ramp, and pastries always use the ramp. Keep the ramp at least ~3.4 wide so the giant cake fits (`check-maps` and `test-nav` verify it).

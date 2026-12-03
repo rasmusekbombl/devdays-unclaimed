@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../worker/src/index.js', import.meta.url), 'utf8');
 const MAPS = new Function(src.slice(src.indexOf('const MAPS = ['), src.indexOf('];', src.indexOf('const MAPS = [')) + 2) + '\nreturn MAPS;')();
-const HX = 10, HZ = 7, STEP = 0.1, NX = Math.round(HX * 2 / STEP) + 1, NZ = Math.round(HZ * 2 / STEP) + 1;
+let HX = 10, HZ = 7, NX = 0, NZ = 0; const STEP = 0.1; // set per map below
 const PLAYER_R = 0.4, SLACK = 0.2;
 const TYPES = { wiener: 0.5, semla: 0.55, bun: 0.62, kladd: 0.8, princess: 0.85, boss: 1.5, megabun: 1.4 }; // r; collision uses 0.8*r, kill reach 0.85*r+0.32
 const cx = i => -HX + i * STEP, cz = j => -HZ + j * STEP;
@@ -30,6 +30,7 @@ let bad = 0;
 for (const [mi, m] of MAPS.entries()) {
   console.log(`\n== ${m.name}`);
   const issues = [];
+  HX = m.hx || 10; HZ = m.hz || 7; NX = Math.round(HX * 2 / STEP) + 1; NZ = Math.round(HZ * 2 / STEP) + 1;
   // cart lane (cart is 2 x 1, travels x in [-6.4, 6.4])
   for (const lz of m.lanes) for (const o of m.obs) if (Math.abs(o.x - 0) - o.w / 2 < 7.4 && Math.abs(o.z - lz) < o.d / 2 + 0.5) issues.push(`cart lane (z=${lz}) crosses obstacle at ${o.x},${o.z}`);
   // overlapping obstacles / platter / spawn clearance

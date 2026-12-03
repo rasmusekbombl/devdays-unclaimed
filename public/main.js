@@ -17,13 +17,13 @@ try {
 } catch (e) { /* fall back to system fonts */ }
 
 // ---------- Constants ----------
-const HALF_X = 10, HALF_Z = 7;
+let HALF_X = 10, HALF_Z = 7; // set per map in setMap
 const PLAYER_R = 0.4;
 const BASE_SPEED = 5;
 // Three arenas (the arena server rotates through them, one per round). Obstacle lists must match worker/src/index.js.
 const MAPS = [
   // 1) galley kitchen: counter along the back wall, an island, a table, a row of bar stools by the back wall, the coffee machine in the corner
-  { name: 'Office Kitchen', cartZ: 1.4, lanes: [1.4, -3.7], vent: { x: 7.3, z: -4.2 }, obs: [
+  { name: 'Office Kitchen', cartZ: 1.4, lanes: [1.4, -3.7], grates: [[-8.3, 3.2], [8.3, 0.8], [0.8, -3.8], [-6, 5.8]], vent: { x: 7.3, z: -4.2 }, obs: [
     { kind: 'table',   x: -7,   z: -6.2, w: 6,   d: 1.6, h: 0.9 },
     { kind: 'machine', x: 9.3,  z: -6.3, w: 1.4, d: 1.4, h: 1.8 },
     { kind: 'table',   x: -4.5, z: -1.2, w: 3.2, d: 1.6, h: 0.9 },
@@ -31,16 +31,18 @@ const MAPS = [
     { kind: 'stool',   x: 0,    z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xd2553f },
     { kind: 'stool',   x: 1.3,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
     { kind: 'stool',   x: 2.6,  z: -6.5, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 } ] },
-  // 2) boardroom: two long tables flank a wide central aisle, plants and the urn in the corners
-  { name: 'Conference Room', cartZ: -5.3, lanes: [-5.3, 5.4], vent: { x: 7.6, z: -3.9 }, obs: [
-    { kind: 'conftable', x: -5.2, z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
-    { kind: 'conftable', x: 5.2,  z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
-    { kind: 'urn',   x: 9.4,  z: -6.4, w: 1.2, d: 1.2, h: 1.5 },
-    { kind: 'plant', x: -9.5, z: -6.5, w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: -9.5, z: 6.5,  w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: 9.5,  z: 6.5,  w: 1,   d: 1,   h: 1.6 } ] },
-  // 3) rooftop: a raised sun deck in the NE corner. Walk up the ramp, or DASH over the low ledge as a shortcut (pastries can't jump and must use the ramp)
-  { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], vent: { x: 7.9, z: -3.3 },
+  // 2) boardroom (the big one, 26 x 17): two long tables hug the side walls, two more flank a wide central aisle
+  { name: 'Conference Room', hx: 13, hz: 8.5, cartZ: -6, lanes: [-6, 6], grates: [[-8.1, -4.2], [8.1, 4.2], [0, -7], [0, 7]], vent: { x: 8.2, z: -4.8 }, obs: [
+    { kind: 'conftable', x: -4.2,  z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'conftable', x: 4.2,   z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'conftable', x: -12.05, z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'conftable', x: 12.05,  z: 0,   w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'urn',   x: 12.4,  z: -7.9, w: 1.2, d: 1.2, h: 1.5 },
+    { kind: 'plant', x: -12.5, z: -8,   w: 1,   d: 1,   h: 1.6 },
+    { kind: 'plant', x: -12.5, z: 8,    w: 1,   d: 1,   h: 1.6 },
+    { kind: 'plant', x: 12.5,  z: 8,    w: 1,   d: 1,   h: 1.6 } ] },
+  // 3) rooftop: a raised sun deck in the NE corner. Walk up the ramp; from the deck you can DASH down over the low ledge to escape (pastries can't jump, and nobody climbs up except by the ramp)
+  { name: 'Rooftop Terrace', cartZ: 1.2, lanes: [1.2, 5.1], grates: [[-6.8, -5], [-3.2, 5.3], [7, -5.2], [2.2, -4.6]], vent: { x: 7.9, z: -3.3 },
     deck: { x0: 3.85, x1: 10, z0: -7, z1: -3.15, h: 0.9, ramp: { x0: 6.0, x1: 10, z1: 0 } }, obs: [
     { kind: 'ledge',   x: 4.0,   z: -5.075, w: 0.3,  d: 3.85, h: 0.3, low: true },
     { kind: 'ledge',   x: 4.995, z: -3.0,   w: 1.69, d: 0.3,  h: 0.3, low: true },
@@ -53,6 +55,7 @@ const MAPS = [
     { kind: 'bench',   x: 8.4,   z: 6.55,   w: 3.2,  d: 0.9,  h: 0.5 },
     { kind: 'bench',   x: -8.4,  z: 6.55,   w: 3.2,  d: 0.9,  h: 0.5 } ] },
 ];
+for (const m of MAPS) { m.obs.hx = m.hx || 10; m.obs.hz = m.hz || 7; } // room half-sizes travel with the obstacle list (shared nav code reads them)
 const OBSTACLES = []; // the active map's obstacles (+ the cleaning cart while it is out)
 // terrain: a raised deck plus a ramp (rooftop). Gameplay stays 2D; height is for looks, the low ledges are what you dash over.
 let DECK = null;
@@ -444,8 +447,9 @@ function setMap(i) {
   const m = MAPS[i], cartWas = typeof cartOn !== 'undefined' && cartOn;
   if (cartWas) setCart(false);
   mapIdx = i;
-  DECK = m.deck || null;
-  if (!mapGroups[i]) { const g = new THREE.Group(); BUILDERS[i](g); for (const o of m.obs) { const ob = buildObstacle(o); ob.position.y = heightAt(o.x, o.z); g.add(ob); } scene.add(g); mapGroups[i] = g; }
+  HALF_X = m.obs.hx; HALF_Z = m.obs.hz; DECK = m.deck || null;
+  neonLight.position.z = -HALF_Z + 1.4; neonBack.position.z = -HALF_Z + 0.08; neon.position.z = -HALF_Z + 0.16; roomK = 1 + (Math.max(HALF_X / 10, HALF_Z / 7) - 1) * 1.3;
+  if (!mapGroups[i]) { const g = new THREE.Group(); BUILDERS[i](g); for (const o of m.obs) { const ob = buildObstacle(o); ob.position.y = heightAt(o.x, o.z); g.add(ob); } for (const [x, z] of m.grates || []) g.add(buildGrate(x, z)); scene.add(g); mapGroups[i] = g; }
   mapGroups.forEach((g, k) => { if (g) g.visible = k === i; });
   OBSTACLES.length = 0; OBSTACLES.push(...m.obs);
   Object.assign(VENT, m.vent); ventMesh.position.set(VENT.x, heightAt(VENT.x, VENT.z), VENT.z); cartObs.z = m.cartZ; // the lane is picked per round in setCart
@@ -992,7 +996,7 @@ function ventSpot(seed, cycle, obs) {
   let a = (seed * 7919 + cycle * 104729 + 12345) >>> 0;
   const rng = () => { a = (a + 0x6D2B79F5) >>> 0; let x = Math.imul(a ^ (a >>> 15), 1 | a); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   for (let i = 0; i < 40; i++) {
-    const x = (rng() * 2 - 1) * 8, z = (rng() * 2 - 1) * 5.4;
+    const x = (rng() * 2 - 1) * (obs.hx - 2), z = (rng() * 2 - 1) * (obs.hz - 1.6);
     if (Math.hypot(x, z) < 2.5 || obs.some(o => Math.abs(x - o.x) < o.w / 2 + 0.6 && Math.abs(z - o.z) < o.d / 2 + 0.6)) continue;
     return { x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100 };
   }
@@ -1049,7 +1053,7 @@ function addSpill() {
   const r = grnd(1.0, 1.35), pos = freeSpot(r, player.position, 3.5);
   mkSpill(pos.x, pos.z, r);
 }
-let dashT = 0, dashCD = 0, dashQueued = false, lastDX = 0, lastDZ = 1, bonus = 0, pvx = 0, pvz = 0, dangerLevel = 0, paused = false;
+let dashFromDeck = false, dashT = 0, dashCD = 0, dashQueued = false, lastDX = 0, lastDZ = 1, bonus = 0, pvx = 0, pvz = 0, dangerLevel = 0, paused = false;
 
 function popup(text, pos, cls = '') { // floating text anchored to a world position
   const v = new THREE.Vector3(pos.x, 1.7, pos.z).project(camera), d = document.createElement('div');
@@ -1156,7 +1160,7 @@ function start() {
   paused = false; $('pause').classList.add('hidden'); if (actx) actx.resume();
   dashT = dashCD = 0; dashQueued = false; bonus = 0; dangerLevel = 0; startMusic();
   bossCount = 0; svx = svz = 0; wasSpill = false; nextSpill = 18; nextBoss = 60; bossPending = 0; slow = 0; overT = 0; spillWarned = false; ventWarned = false; ventSeed = daily ? dailySeed : 1 + Math.floor(Math.random() * 1e6); ventLast = 0; $('warning').classList.remove('on');
-  t = 0; claims = 0; score = 0; boost = freeze = 0; shield = false; nextEnemy = 14; nextPickup = 6; nextTaunt = 7; shake = 0; killer = '';
+  t = 0; claims = 0; score = 0; boost = freeze = 0; shield = false; ventCD = 0; ventLock = true; ventHinted = false; ventBusy = 0; player.scale.setScalar(1); nextEnemy = 14; nextPickup = 6; nextTaunt = 7; shake = 0; killer = '';
   $('start').classList.add('hidden'); $('over').classList.add('hidden'); $('hud').classList.remove('hidden');
   state = 'play'; sfx.start();
   say('The last one. Unclaimed since 9:00.', 2.2);
@@ -1207,7 +1211,68 @@ $('menuBtn').onclick = () => { // back to the main menu from the claimed screen
 
 // ---------- Logic update (play only) ----------
 // player input, dash, spill sliding and wall/obstacle collision (shared by single player and the arena)
+// ---------- Vent grates: step on one, sink down, rise up at another (cooldown). A way to escape.
+const VENT_CD = 7, VENT_DOWN = 0.55, VENT_UP = 0.6;
+let ventCD = 0, ventLock = true, ventHinted = false, ventBusy = 0, ventAnimT = 0, ventExit = null, ventIconT = 0; // ventBusy: 0 idle, 1 sinking, 2 rising (invulnerable)
+const grateGlow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0x6fe0ff).multiplyScalar(1.5), toneMapped: false });
+const ventCv = document.createElement('canvas'); ventCv.width = ventCv.height = 128;
+const ventTex = new THREE.CanvasTexture(ventCv), ventSpriteMat = new THREE.SpriteMaterial({ map: ventTex, transparent: true, depthWrite: false, toneMapped: false });
+function drawVentIcon(prog) { // prog 1 = ready (chevrons), < 1 = charging ring
+  const c = ventCv.getContext('2d'); c.clearRect(0, 0, 128, 128); c.lineCap = 'round'; c.lineJoin = 'round'; c.shadowColor = '#6fe0ff'; c.shadowBlur = 14;
+  if (prog >= 1) {
+    c.globalAlpha = 0.75 + 0.25 * Math.sin(time * 4); c.strokeStyle = '#bdf2ff'; c.lineWidth = 11;
+    for (const y of [40, 68]) { c.beginPath(); c.moveTo(38, y); c.lineTo(64, y + 22); c.lineTo(90, y); c.stroke(); }
+  } else {
+    c.lineWidth = 11; c.strokeStyle = 'rgba(255,255,255,.2)'; c.shadowBlur = 0; c.beginPath(); c.arc(64, 64, 42, 0, Math.PI * 2); c.stroke();
+    c.shadowBlur = 14; c.strokeStyle = '#6fe0ff'; c.beginPath(); c.arc(64, 64, 42, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2); c.stroke();
+    c.fillStyle = '#bdf2ff'; c.shadowBlur = 8; c.beginPath(); c.moveTo(70, 42); c.lineTo(52, 69); c.lineTo(63, 69); c.lineTo(58, 88); c.lineTo(77, 60); c.lineTo(66, 60); c.closePath(); c.fill();
+  }
+  ventTex.needsUpdate = true;
+}
+function buildGrate(x, z) {
+  const g = new THREE.Group(); g.position.set(x, heightAt(x, z), z);
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.05, 1.3), M(0x1b1e26, 0.5, 0.6, 0.6)); plate.position.y = 0.025; g.add(plate);
+  for (let i = -2; i <= 2; i++) { const sl = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.02, 0.07), M(0x4a505c, 0.4, 0.7)); sl.position.set(0, 0.06, i * 0.2); g.add(sl); }
+  for (const [rx, rz, w, d] of [[0, -0.66, 1.4, 0.06], [0, 0.66, 1.4, 0.06], [-0.66, 0, 0.06, 1.28], [0.66, 0, 0.06, 1.28]]) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, 0.03, d), grateGlow); b.position.set(rx, 0.06, rz); g.add(b); }
+  const sp = new THREE.Sprite(ventSpriteMat); sp.scale.set(1.15, 1.15, 1); sp.position.y = 1.15; g.add(sp);
+  return g;
+}
+const easeIO = x => x * x * (3 - 2 * x);
+function useGrates(dt) {
+  const G = MAPS[Math.max(0, mapIdx)].grates; if (!G) return;
+  const px = player.position.x, pz = player.position.z;
+  if (ventBusy === 0) ventCD = Math.max(0, ventCD - dt);
+  ventIconT -= dt; if (ventIconT <= 0) { ventIconT = 0.06; drawVentIcon(ventBusy || ventCD <= 0 ? 1 : 1 - ventCD / VENT_CD); }
+  grateGlow.color.setHex(0x6fe0ff).multiplyScalar(ventCD > 0 || ventBusy ? 0.45 : 1.4 + Math.sin(time * 5) * 0.3);
+  ventSpriteMat.opacity = ventCD > 0 || ventBusy ? 0.85 : 1;
+  if (ventBusy === 1) { // sinking into the grate
+    ventAnimT += dt; const p = clamp01(ventAnimT / VENT_DOWN); player.scale.setScalar(Math.max(0.001, 1 - easeIO(p)));
+    if (Math.random() < dt * 40) emit(_p.set(px + rnd(-0.4, 0.4), heightAt(px, pz) + 0.1, pz + rnd(-0.4, 0.4)), _v.set(rnd(-0.3, 0.3), rnd(1, 2.2), rnd(-0.3, 0.3)), 0xdddddd, 0.09, 0.9, -0.3, 1);
+    if (p >= 1) { // gone: pop out at the other grate
+      player.position.x = ventExit[0]; player.position.z = ventExit[1]; player.position.y = heightAt(ventExit[0], ventExit[1]); ventBusy = 2; ventAnimT = 0;
+      burst(_p.set(ventExit[0], heightAt(ventExit[0], ventExit[1]) + 0.3, ventExit[1]), 26, [0x8a8f9c, 0xffffff, 0x6fe0ff], 4, 0.09, 1.1, 1.2); shockwave(_p.set(ventExit[0], heightAt(ventExit[0], ventExit[1]), ventExit[1]), 0x6fe0ff);
+    }
+    return;
+  }
+  if (ventBusy === 2) { // rising out of the exit grate
+    ventAnimT += dt; const p = clamp01(ventAnimT / VENT_UP); player.scale.setScalar(Math.max(0.001, easeOutBack(p)));
+    if (Math.random() < dt * 30) emit(_p.set(player.position.x + rnd(-0.4, 0.4), player.position.y + 0.1, player.position.z + rnd(-0.4, 0.4)), _v.set(rnd(-0.3, 0.3), rnd(1, 2), rnd(-0.3, 0.3)), 0xdddddd, 0.08, 0.8, -0.3, 1);
+    if (p >= 1) { ventBusy = 0; player.scale.setScalar(1); ventCD = VENT_CD; ventLock = true; }
+    return;
+  }
+  if (state === 'mp' && (!mp.alive || mp.waiting)) return;
+  const at = G.findIndex(([x, z]) => Math.hypot(px - x, pz - z) < 0.6);
+  if (at < 0) { ventLock = false; return; }
+  if (ventLock || ventCD > 0) return;
+  // exit: one of the two grates farthest from the pastries
+  const opts = G.map((g, i) => ({ g, i, d: Math.min(99, ...enemies.map(e => Math.hypot(e.position.x - g[0], e.position.z - g[1]))) })).filter(o => o.i !== at).sort((a, b) => b.d - a.d);
+  ventExit = opts[Math.floor(Math.random() * Math.min(2, opts.length))].g;
+  ventBusy = 1; ventAnimT = 0; player.position.x = G[at][0]; player.position.z = G[at][1];
+  burst(_p.set(px, heightAt(px, pz) + 0.3, pz), 18, [0x8a8f9c, 0xffffff, 0x6fe0ff], 3, 0.09, 0.9, 1.2); shockwave(_p.set(px, heightAt(px, pz), pz), 0x6fe0ff); sfx.dash();
+  if (!ventHinted) { ventHinted = true; say('Down the vent, up somewhere else. It needs 7 s to recharge.', 3); }
+}
 function movePlayer(dt) {
+  if (ventBusy) { svx = svz = 0; pvx = pvz = 0; dashQueued = false; player.userData.moving = false; useGrates(dt); return; } // underground: no steering
   let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
   let iz = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0);
   if (touch.active) { ix += Math.max(-1, Math.min(1, touch.dx)); iz += Math.max(-1, Math.min(1, touch.dy)); }
@@ -1215,7 +1280,7 @@ function movePlayer(dt) {
   let sp = BASE_SPEED * (boost > 0 ? 1.6 : 1), mx = 0, mz = 0;
   if (len > 0.05) { const n = Math.min(1, len) / len; mx = ix * n; mz = iz * n; lastDX = ix / len; lastDZ = iz / len; facing = Math.atan2(ix, iz); }
   dashCD = Math.max(0, dashCD - dt);
-  if (dashQueued && dashCD <= 0 && dashT <= 0) { dashT = 0.2; dashCD = DASH_CD; sfx.dash(); shockwave(player.position, 0x6fe0ff); }
+  if (dashQueued && dashCD <= 0 && dashT <= 0) { dashFromDeck = heightAt(player.position.x, player.position.z) > 0.45; dashT = 0.2; dashCD = DASH_CD; sfx.dash(); shockwave(player.position, 0x6fe0ff); }
   dashQueued = false;
   if (dashT > 0) { dashT -= dt; mx = lastDX; mz = lastDZ; sp = 15; facing = Math.atan2(mx, mz); }
   const ox = player.position.x, oz = player.position.z;
@@ -1228,18 +1293,20 @@ function movePlayer(dt) {
   player.position.x += svx * dt; player.position.z += svz * dt;
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
   if (dashT <= 0) for (let k = 0; k < 14 && OBSTACLES.some(o => o.low && circleVsRect(player.position.x, player.position.z, PLAYER_R, o)); k++) { player.position.x += lastDX * 0.1; player.position.z += lastDZ * 0.1; } // landed inside a ledge: finish the hop
-  resolve(player.position, PLAYER_R, dashT > 0);
+  resolve(player.position, PLAYER_R, dashT > 0 && dashFromDeck); // you can dash DOWN over the deck's ledges, but only the ramp leads up
   pvx = (player.position.x - ox) / Math.max(dt, 0.001); pvz = (player.position.z - oz) / Math.max(dt, 0.001);
   boost = Math.max(0, boost - dt); freeze = Math.max(0, freeze - dt);
+  useGrates(dt);
 }
 
 // ---------- Pathfinding: flow fields on a 0.4 grid so pastries walk AROUND furniture ----------
 // (same block lives in public/main.js and worker/src/index.js; tools/test-nav.mjs checks it)
-const NAV = 0.4, NAV_W = Math.round(HALF_X * 2 / NAV) + 1, NAV_H = Math.round(HALF_Z * 2 / NAV) + 1;
+const NAV = 0.4, NAV_W = Math.round(28 / NAV) + 1, NAV_H = Math.round(20 / NAV) + 1; // the arrays fit the biggest room; each room's grid starts at its own corner (-hx,-hz), cells outside it count as walls
 const navGrids = {}, navFields = new Map();
 const NAV_8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
 function navBlocked(x, z, r, obs) {
-  if (x < -HALF_X + r || x > HALF_X - r || z < -HALF_Z + r || z > HALF_Z - r) return true;
+  const hx = obs.hx || 10, hz = obs.hz || 7; // room half-sizes ride along on the obstacle list
+  if (x < -hx + r || x > hx - r || z < -hz + r || z > hz - r) return true;
   for (const o of obs) {
     const px = Math.max(o.x - o.w / 2, Math.min(x, o.x + o.w / 2)), pz = Math.max(o.z - o.d / 2, Math.min(z, o.z + o.d / 2));
     if ((x - px) * (x - px) + (z - pz) * (z - pz) < r * r) return true;
@@ -1251,19 +1318,20 @@ function navClear(ax, az, bx, bz, r, obs) {
   for (let k = 1; k <= n; k++) { const u = k / n; if (navBlocked(ax + (bx - ax) * u, az + (bz - az) * u, r, obs)) return false; }
   return true;
 }
-function navGrid(r, obs, mk) { // which cells a pastry of radius r can stand in (cached per map)
+function navGrid(r, obs, mk) {
+  const ox = obs.hx || 10, oz = obs.hz || 7; // which cells a pastry of radius r can stand in (cached per map)
   const key = mk + ':' + r.toFixed(2);
   let g = navGrids[key];
-  if (!g) { g = navGrids[key] = new Uint8Array(NAV_W * NAV_H); for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) g[i + j * NAV_W] = navBlocked(-HALF_X + i * NAV, -HALF_Z + j * NAV, r + 0.04, obs) ? 0 : 1; }
+  if (!g) { g = navGrids[key] = new Uint8Array(NAV_W * NAV_H); for (let j = 0; j < NAV_H; j++) for (let i = 0; i < NAV_W; i++) g[i + j * NAV_W] = navBlocked(-ox + i * NAV, -oz + j * NAV, r + 0.04, obs) ? 0 : 1; }
   return { key, g };
 }
-function navField(gk, g, tx, tz, reach) { // walking distance from every cell to the target (BFS from every cell within kill reach), cached per target cell
-  let ti = Math.max(0, Math.min(NAV_W - 1, Math.round((tx + HALF_X) / NAV))), tj = Math.max(0, Math.min(NAV_H - 1, Math.round((tz + HALF_Z) / NAV)));
+function navField(gk, g, tx, tz, reach, ox, oz) { // walking distance from every cell to the target (BFS from every cell within kill reach), cached per target cell
+  let ti = Math.max(0, Math.min(NAV_W - 1, Math.round((tx + ox) / NAV))), tj = Math.max(0, Math.min(NAV_H - 1, Math.round((tz + oz) / NAV)));
   const key = gk + ':' + ti + ',' + tj; let f = navFields.get(key); if (f) return f;
   const seeds = [], span = Math.ceil(reach / NAV) + 1; // every cell the pastry can stand in that is close enough to catch the target
   for (let dj = -span; dj <= span; dj++) for (let di = -span; di <= span; di++) {
     const i = ti + di, j = tj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || !g[i + j * NAV_W]) continue;
-    if (Math.hypot(-HALF_X + i * NAV - tx, -HALF_Z + j * NAV - tz) <= reach) seeds.push(i + j * NAV_W);
+    if (Math.hypot(-ox + i * NAV - tx, -oz + j * NAV - tz) <= reach) seeds.push(i + j * NAV_W);
   }
   if (!seeds.length) { // nothing in reach: aim at the nearest cell it can stand in
     let bi = -1, bj = -1, bd = 1e9;
@@ -1286,11 +1354,11 @@ function navField(gk, g, tx, tz, reach) { // walking distance from every cell to
 }
 // unit direction a pastry should walk to reach (tx,tz) around the furniture; null = nothing in the way, go straight
 function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
-  const rr = r * 0.97;
+  const rr = r * 0.97, ox = obs.hx || 10, oz = obs.hz || 7;
   if (navClear(ex, ez, tx, tz, rr, obs)) return null;
-  const { key, g } = navGrid(r, obs, mk), f = navField(key, g, tx, tz, reach); if (!f) return null;
+  const { key, g } = navGrid(r, obs, mk), f = navField(key, g, tx, tz, reach, ox, oz); if (!f) return null;
   const dist = f.dist;
-  let ci = Math.max(0, Math.min(NAV_W - 1, Math.round((ex + HALF_X) / NAV))), cj = Math.max(0, Math.min(NAV_H - 1, Math.round((ez + HALF_Z) / NAV)));
+  let ci = Math.max(0, Math.min(NAV_W - 1, Math.round((ex + ox) / NAV))), cj = Math.max(0, Math.min(NAV_H - 1, Math.round((ez + oz) / NAV)));
   if (dist[ci + cj * NAV_W] < 0) { // hugging a wall: step to the nearest cell the field covers
     let bd = 1e9, bi = -1, bj = -1;
     for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NAV_W || j >= NAV_H || dist[i + j * NAV_W] < 0) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; bi = i; bj = j; } }
@@ -1307,7 +1375,7 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
       if (bn < 0 || dist[n] < dist[bn]) { bn = n; bi = a; bj = b; }
     }
     if (bn < 0) break;
-    ci = bi; cj = bj; const px = -HALF_X + ci * NAV, pz = -HALF_Z + cj * NAV;
+    ci = bi; cj = bj; const px = -ox + ci * NAV, pz = -oz + cj * NAV;
     if (fx === null) { fx = px; fz = pz; }
     if (navClear(ex, ez, px, pz, rr, obs)) { wx = px; wz = pz; }
   }
@@ -1316,13 +1384,14 @@ function navSteer(ex, ez, r, mk, obs, tx, tz, reach) {
   return [dx / d, dz / d];
 }
 // roles: who each pastry aims at. Buns chase, wieners cut you off, kladd/princess lead long, semlor flank from the side. Close in, everyone just chases.
-function aimAt(type, id, ex, ez, px, pz, vx, vz) {
+function aimAt(type, id, ex, ez, px, pz, vx, vz, obs) {
   const d = Math.hypot(px - ex, pz - ez);
   if (d < 3) return [px + vx * 0.15, pz + vz * 0.15];
   const lead = type === 'wiener' ? 1.1 : type === 'kladd' ? 0.8 : type === 'princess' ? 0.55 : 0;
   let tx = px + vx * lead, tz = pz + vz * lead;
   if (type === 'semla') { const s = (id % 2 ? 1 : -1) * Math.min(3.2, d * 0.45); tx += -(pz - ez) / d * s; tz += (px - ex) / d * s; }
-  return [Math.max(-HALF_X + 0.8, Math.min(HALF_X - 0.8, tx)), Math.max(-HALF_Z + 0.8, Math.min(HALF_Z - 0.8, tz))];
+  const hx = obs.hx || 10, hz = obs.hz || 7;
+  return [Math.max(-hx + 0.8, Math.min(hx - 0.8, tx)), Math.max(-hz + 0.8, Math.min(hz - 0.8, tz))];
 }
 // ---------- end pathfinding ----------
 
@@ -1344,7 +1413,7 @@ function update(dt) {
     if (u.spawn > 0) { u.spawn -= dt; e.scale.setScalar(Math.max(0.001, easeOutBack(clamp01(1 - u.spawn / 0.55)))); continue; }
     if (freeze > 0) continue;
     if (u.stun > 0) { u.stun -= dt; continue; }
-    const [tgx, tgz] = aimAt(u.type, Math.floor(u.phase * 1000), e.position.x, e.position.z, player.position.x, player.position.z, pvx, pvz); // role-based aim
+    const [tgx, tgz] = aimAt(u.type, Math.floor(u.phase * 1000), e.position.x, e.position.z, player.position.x, player.position.z, pvx, pvz, MAPS[Math.max(0, mapIdx)].obs); // role-based aim
     _v.set(tgx - e.position.x, 0, tgz - e.position.z);
     const d = _v.length() || 1, sp = (2.4 + diff * 0.028) * tp.speed;
     let ux = _v.x / d, uz = _v.z / d, spd = sp;
@@ -1366,7 +1435,7 @@ function update(dt) {
     resolve(e.position, u.r * 0.8);
     if (u.type === 'boss' || u.type === 'megabun') shake = Math.max(shake, 0.12 * clamp01(1 - d / 9)); // the floor rumbles as it approaches
     const gap = Math.hypot(e.position.x - player.position.x, e.position.z - player.position.z) - (u.r * 0.85 + PLAYER_R * 0.8);
-    if (gap < 0) {
+    if (gap < 0 && !ventBusy) {
       if (shield) { // the shield pops and shoves the pastry away
         shield = false; u.stun = 1.4; const kx = e.position.x - player.position.x, kz = e.position.z - player.position.z, kd = Math.hypot(kx, kz) || 1;
         e.position.x += kx / kd * 2.2; e.position.z += kz / kd * 2.2; resolve(e.position, u.r * 0.8);
@@ -1565,13 +1634,13 @@ function animate(dt) {
 }
 
 // ---------- Camera ----------
-let camBlend = 0;
+let camBlend = 0, roomK = 1; // roomK: bigger rooms pull the camera back
 const gPos = new THREE.Vector3(), gLook = new THREE.Vector3(), mPos = new THREE.Vector3(), mLook = new THREE.Vector3(), cLook = new THREE.Vector3();
 function updateCamera(dt) {
   camBlend += ((state === 'menu' ? 0 : 1) - camBlend) * Math.min(1, dt * 2.4);
   const k = camKScale;
   const fx = player.position.x * 0.22, fz = player.position.z * 0.22;
-  gPos.set(fx, 15 * k, 9 * k + fz); gLook.set(fx, 0, 0.8 + fz);
+  gPos.set(fx, 15 * k * roomK, 9 * k * roomK + fz); gLook.set(fx, 0, 0.8 + fz);
   if (state === 'over') { // push in on whatever got you
     const z = clamp01(overT / 1.1) * 0.55;
     gPos.lerp(zoomPos.set(killerPos.x, 6.5, killerPos.z + 5.5), z); gLook.lerp(zoomLook.set(killerPos.x, 0.6, killerPos.z), z);
@@ -1627,7 +1696,7 @@ function clearWorld() {
   for (const e of enemies) scene.remove(e);
   for (const p of pickups) scene.remove(p);
   for (const s of spills) scene.remove(s.m);
-  enemies = []; pickups = []; spills = []; setCart(false);
+  enemies = []; pickups = []; spills = []; setCart(false); ventCD = 0; ventLock = true; ventBusy = 0; player.scale.setScalar(1);
 }
 function mpSend(obj) { if (mp.ws && mp.ws.readyState === 1) mp.ws.send(JSON.stringify(obj)); }
 
@@ -1695,10 +1764,14 @@ function onSnapshot(s) {
   mp.round = s.rn; mp.phase = s.ph; freeze = s.fz; mp.players = s.p; t = s.tm; // t drives the music tempo
   // players
   const seen = new Set();
-  for (const [id, x, z, ry, alive, score, claims, dcd, sh] of s.p) {
+  for (const [id, x, z, ry, alive, score, claims, dcd, sh, ug] of s.p) {
     seen.add(id);
     if (id === mp.id) { mp.score = score; mp.claims = claims; mp.decoyCD = dcd; mp.shield = !!sh; if (!!alive !== mp.alive) { mp.alive = !!alive; setGhost(player, !alive); } continue; }
     let r = mp.remotes.get(id); if (!r) { r = mkRemote(id); mp.remotes.set(id, r); }
+    if (r.init && Math.hypot(x - r.g.position.x, z - r.g.position.z) > 4) { // vent teleport: pop out instead of sliding across the room
+      burst(_p.set(r.g.position.x, 0.3, r.g.position.z), 16, [0x8a8f9c, 0xffffff], 4, 0.09, 0.8, 1.2); r.g.position.set(x, r.g.position.y, z); burst(_p.set(x, 0.3, z), 16, [0x8a8f9c, 0xffffff, 0x35e68f], 5, 0.09, 0.9, 1.2);
+    }
+    r.g.visible = !ug; // underground in a vent
     r.tx = x; r.tz = z; r.tr = ry;
     if (!r.init) { r.init = true; r.g.position.set(x, 0, z); r.lastX = x; r.lastZ = z; }
     if (!!alive !== r.alive) { r.alive = !!alive; setGhost(r.g, !alive); }
@@ -1846,6 +1919,7 @@ function drawMini() {
   if (DECK) { miniG.fillStyle = 'rgba(255,210,122,.16)'; miniG.fillRect(sx(DECK.x0), sz(DECK.z0), (DECK.ramp.x1 - DECK.x0) / (HALF_X * 2) * W, (DECK.z1 - DECK.z0) / (HALF_Z * 2) * H); miniG.fillRect(sx(DECK.ramp.x0), sz(DECK.z1), (DECK.ramp.x1 - DECK.ramp.x0) / (HALF_X * 2) * W, (DECK.ramp.z1 - DECK.z1) / (HALF_Z * 2) * H); }
   if (cartOn) { miniG.fillStyle = 'rgba(232,196,58,.7)'; miniG.fillRect(sx(cartObs.x - 1), sz(cartObs.z - 0.5), 2 / (HALF_X * 2) * W, 1 / (HALF_Z * 2) * H); }
   if (ventPhase(mp.tm + (performance.now() - mp.tmAt) / 1000) > 0) { miniG.strokeStyle = 'rgba(255,90,42,.9)'; miniG.lineWidth = 2; miniG.beginPath(); miniG.arc(sx(VENT.x), sz(VENT.z), VENT.r / (HALF_X * 2) * W, 0, 6.3); miniG.stroke(); }
+  for (const [gx, gz] of MAPS[Math.max(0, mapIdx)].grates || []) { miniG.strokeStyle = ventCD > 0 ? 'rgba(255,90,42,.8)' : 'rgba(53,230,143,.9)'; miniG.lineWidth = 1.5; miniG.strokeRect(sx(gx) - 3, sz(gz) - 3, 6, 6); }
   for (const p of mp.picks.values()) dot(p.position.x, p.position.z, 2.5, '#' + p.userData.color.toString(16).padStart(6, '0'));
   for (const e of mp.ents.values()) dot(e.position.x, e.position.z, Math.max(2.5, e.userData.r * 3.2), '#ff8a3d');
   for (const r of mp.remotes.values()) dot(r.g.position.x, r.g.position.z, 3, r.alive ? '#fff1d6' : 'rgba(255,255,255,.3)');
@@ -1859,7 +1933,7 @@ function updateMP(dt) {
   if (mp.waiting) { dashQueued = false; mp.sendT = 0; } else {
   if (!mp.alive && dashQueued) { if (mp.decoyCD <= 0) mpSend({ t: 'ghost' }); dashQueued = false; }
   movePlayer(dt);
-  mp.sendT += dt; if (mp.sendT >= 0.066) { mp.sendT = 0; mpSend({ t: 'pos', x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), r: +facing.toFixed(2) }); }
+  mp.sendT += dt; if (mp.sendT >= 0.066) { mp.sendT = 0; mpSend({ t: 'pos', x: +player.position.x.toFixed(2), z: +player.position.z.toFixed(2), r: +facing.toFixed(2), ug: ventBusy ? 1 : 0 }); }
   }
 
   // interpolate everyone else toward their latest snapshot position
