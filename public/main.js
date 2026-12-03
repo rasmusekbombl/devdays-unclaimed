@@ -1057,7 +1057,8 @@ let enemies = [], pickups = [];
 let state = 'menu', over_lock = false;
 let t = 0, time = 0, claims = 0, score = 0;
 let best = 0; // personal best on the selected solo map
-let soloMap = Math.min(MAPS.length - 1, Math.max(0, Math.floor(+localStorage.getItem('unclaimed_map') || 0)));
+const savedMap = localStorage.getItem('unclaimed_map'); // first visit: the Christmas map
+let soloMap = savedMap === null ? 1 : Math.min(MAPS.length - 1, Math.max(0, Math.floor(+savedMap || 0)));
 const bestKey = m => 'unclaimed_best_m' + m;
 const loadBest = () => { best = +localStorage.getItem(bestKey(soloMap)) || (soloMap === 0 ? +localStorage.getItem('unclaimed_best_v2') || 0 : 0); };
 loadBest();
