@@ -4,13 +4,21 @@
 
 // ---------- Shared world constants (keep in sync with public/main.js) ----------
 const HALF_X = 10, HALF_Z = 7, PLAYER_R = 0.4;
-const OBSTACLES = [
-  { x: -4, z: -2, w: 3, d: 1.6 }, { x: 4.5, z: 2.5, w: 3, d: 1.6 }, { x: 7.8, z: -4.8, w: 1.4, d: 1.4 },
-  { x: -7, z: 4, w: 1, d: 1 }, { x: 0.5, z: 4.8, w: 1, d: 1 }, { x: 1, z: -4.5, w: 1, d: 1 },
+// Three arenas, played in rotation (one per round). Hinder lists must match MAPS in public/main.js.
+const MAPS = [
+  { name: 'Office Kitchen', cartZ: 1.0, vent: { x: 6.2, z: -3.1 }, obs: [
+    { x: -4, z: -2, w: 3, d: 1.6 }, { x: 4.5, z: 2.5, w: 3, d: 1.6 }, { x: 7.8, z: -4.8, w: 1.4, d: 1.4 },
+    { x: -7, z: 4, w: 1, d: 1 }, { x: 0.5, z: 4.8, w: 1, d: 1 }, { x: 1, z: -4.5, w: 1, d: 1 } ] },
+  { name: 'Conference Room', cartZ: -5.3, vent: { x: 6.0, z: -3.3 }, obs: [
+    { x: -4.2, z: -1.8, w: 6.2, d: 1.9 }, { x: 4.6, z: 2.3, w: 6.2, d: 1.9 }, { x: 8.3, z: -5.3, w: 1.2, d: 1.2 },
+    { x: -8.5, z: -5.3, w: 1, d: 1 }, { x: -8.5, z: 5.4, w: 1, d: 1 }, { x: 8.6, z: 5.4, w: 1, d: 1 } ] },
+  { name: 'Rooftop Terrace', cartZ: 0.9, vent: { x: 6.0, z: -2.9 }, obs: [
+    { x: -5.5, z: -3.4, w: 4, d: 1 }, { x: 5.2, z: 3.8, w: 4, d: 1 }, { x: -3, z: 5.3, w: 3.2, d: 0.9 },
+    { x: 8.1, z: -5.0, w: 1.8, d: 1.2 }, { x: -8.0, z: -1.6, w: 1.7, d: 1.7 }, { x: 2.8, z: -4.9, w: 1.7, d: 1.7 } ] },
 ];
 const TYPES = ['bun', 'wiener', 'kladd', 'princess', 'boss', 'megabun', 'semla'];
-// steam vent by the coffee machine (same formula in the client)
-const VENT = { x: 6.2, z: -3.1, r: 2.3, at: 20, every: 18 };
+// steam vent by the machine of each map (same formula in the client; position comes from the map)
+const VENT = { r: 2.3, at: 20, every: 18 };
 const ventPhase = tm => { if (tm < VENT.at) return 0; const c = (tm - VENT.at) % VENT.every; return c >= 13.5 && c < 15.5 ? 1 : c >= 15.5 && c < 16.7 ? 2 : 0; };
 const CART_AT = 30, cartX = tm => 6.4 * Math.cos((tm - CART_AT) * 0.5); // cleaning cart rolls back and forth (same formula in the client)
 const CHAT_COUNT = 5;
@@ -41,19 +49,20 @@ function circleVsRect(px, pz, r, o) {
   const d = Math.sqrt(d2), push = r - d;
   return [dx / d * push, dz / d * push];
 }
-function resolve(p, r, extra) {
+function resolve(p, r, obs, extra) {
   p.x = Math.max(-HALF_X + r, Math.min(HALF_X - r, p.x));
   p.z = Math.max(-HALF_Z + r, Math.min(HALF_Z - r, p.z));
-  for (const o of OBSTACLES) { const c = circleVsRect(p.x, p.z, r, o); if (c) { p.x += c[0]; p.z += c[1]; } }
+  for (const o of obs) { const c = circleVsRect(p.x, p.z, r, o); if (c) { p.x += c[0]; p.z += c[1]; } }
   if (extra) { const c = circleVsRect(p.x, p.z, r, extra); if (c) { p.x += c[0]; p.z += c[1]; } }
 }
-function freeSpot(r) {
+function freeSpot(r, obs) {
   for (let i = 0; i < 60; i++) {
     const x = rnd(-1, 1) * (HALF_X - 1), z = rnd(-1, 1) * (HALF_Z - 1);
-    if (!OBSTACLES.some(o => circleVsRect(x, z, r + 0.3, o))) return { x, z };
+    if (!obs.some(o => circleVsRect(x, z, r + 0.3, o))) return { x, z };
   }
   return { x: -HALF_X + 1.5, z: -HALF_Z + 1.5 };
 }
+const cleanLook = n => { n = Math.floor(Number(n)); return n >= 0 && n < 8 ? n : 0; };
 const cleanName = s => String(s ?? '').replace(/[<>\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12) || 'Anonymous';
 
 // ---------- Worker entry: route /ws?room=... to the room's Durable Object ----------
@@ -91,6 +100,7 @@ export class Arena {
     this.t = 0;               // time since round start
     this.ents = []; this.picks = []; this.spills = []; this.decoys = [];
     this.eid = 1;
+    this.mapIdx = (Math.max(1, this.round) - 1) % MAPS.length; this.map = MAPS[this.mapIdx]; // maps rotate round by round
     this.fz = 0;
     this.nextEnemy = 14; this.nextPickup = 6; this.nextSpill = 18; this.nextBoss = BOSS_FIRST; this.bossPending = 0; this.bossCount = 0; this.bossType = 'boss';
     this.cart = null;         // cleaning cart obstacle, rolls in at CART_AT seconds
@@ -118,14 +128,14 @@ export class Arena {
     let m; try { m = JSON.parse(raw); } catch { return; }
     p.lastMsg = Date.now();
     if (m.t === 'join' && !this.players.has(p.id)) {
-      p.name = cleanName(m.name);
+      p.name = cleanName(m.name); p.look = [cleanLook(m.c), cleanLook(m.h)];
       const a = rnd(0, Math.PI * 2); p.x = Math.cos(a) * 1.5; p.z = 4 + Math.sin(a) * 0.6; p.lx = p.x; p.lz = p.z;
       p.waiting = this.phase !== 'idle'; // a round is running (or just ended): spectate until the next one starts
       p.born = this.t; p.alive = !p.waiting && this.phase !== 'over'; p.deadAt = this.t;
       this.players.set(p.id, p);
       this.send(p, { t: 'welcome', id: p.id, waiting: p.waiting });
-      this.broadcast({ t: 'roster', list: [...this.players.values()].map(q => [q.id, q.name]) });
-      if (this.phase === 'idle') { this.phase = 'play'; this.round++; this.resetWorld(); p.born = 0; this.broadcast({ t: 'ev', k: 'round', n: this.round }); }
+      this.broadcast({ t: 'roster', list: [...this.players.values()].map(q => [q.id, q.name, q.look[0], q.look[1]]) });
+      if (this.phase === 'idle') { this.phase = 'play'; this.round++; this.resetWorld(); p.born = 0; this.broadcast({ t: 'ev', k: 'round', n: this.round, map: this.mapIdx }); }
       if (!this.timer) { this.last = Date.now(); this.timer = setInterval(() => this.tick(), TICK_MS); }
     } else if (m.t === 'pos' && this.players.has(p.id) && !p.waiting) {
       const now = Date.now(), dt = Math.max(0.02, (now - p.lt) / 1000);
@@ -149,14 +159,14 @@ export class Arena {
   onClose(p) {
     if (!this.players.delete(p.id)) return;
     this.decoys = this.decoys.filter(d => d.owner !== p.id);
-    this.broadcast({ t: 'roster', list: [...this.players.values()].map(q => [q.id, q.name]) });
+    this.broadcast({ t: 'roster', list: [...this.players.values()].map(q => [q.id, q.name, q.look[0], q.look[1]]) });
     if (this.players.size === 0) { clearInterval(this.timer); this.timer = null; this.phase = 'idle'; }
   }
 
   addEnemy(type, at, sleep = 0) {
     const pos = at || (() => { // spawn away from players
-      let best = freeSpot(TYPE[type].r);
-      for (let i = 0; i < 8; i++) { const c = freeSpot(TYPE[type].r); if (this.minPlayerDist(c) > this.minPlayerDist(best)) best = c; }
+      let best = freeSpot(TYPE[type].r, this.map.obs);
+      for (let i = 0; i < 8; i++) { const c = freeSpot(TYPE[type].r, this.map.obs); if (this.minPlayerDist(c) > this.minPlayerDist(best)) best = c; }
       return best;
     })();
     const e = { id: this.eid++, type, x: pos.x, z: pos.z, ry: 0, r: TYPE[type].r, sleep, spawn: sleep ? 0 : 0.55, ch: 0, cht: 3, cdx: 0, cdz: 0 };
@@ -176,7 +186,7 @@ export class Arena {
       if (this.overT >= INTERMISSION) { // next round: everyone revives
         this.phase = 'play'; this.round++; this.resetWorld();
         for (const p of this.players.values()) { p.waiting = false; p.alive = true; p.born = 0; p.claims = 0; p.decoyCD = 0; p.killer = ''; const a = rnd(0, Math.PI * 2); p.x = Math.cos(a) * 1.5; p.z = 4 + Math.sin(a) * 0.6; }
-        this.broadcast({ t: 'ev', k: 'round', n: this.round });
+        this.broadcast({ t: 'ev', k: 'round', n: this.round, map: this.mapIdx });
       }
     }
     this.snapshot();
@@ -193,7 +203,7 @@ export class Arena {
 
     // cleaning cart rolls in after CART_AT seconds
     if (this.t >= CART_AT) {
-      if (!this.cart) { this.cart = { x: cartX(this.t), z: 1.0, w: 2.0, d: 1.0 }; this.broadcast({ t: 'ev', k: 'cart' }); }
+      if (!this.cart) { this.cart = { x: cartX(this.t), z: this.map.cartZ, w: 2.0, d: 1.0 }; this.broadcast({ t: 'ev', k: 'cart' }); }
       this.cart.x = cartX(this.t);
     }
 
@@ -222,7 +232,7 @@ export class Arena {
       }
       if (e.type === 'semla') { const w = Math.sin(this.t * 5 + e.id * 1.7) * 0.9 * spd; e.x += -uz * w * dt; e.z += ux * w * dt; } // zig-zags
       e.x += ux * spd * dt; e.z += uz * spd * dt;
-      resolve(e, e.r * 0.8, this.cart);
+      resolve(e, e.r * 0.8, this.map.obs, this.cart);
     }
     // separation
     for (let i = 0; i < this.ents.length; i++) for (let j = i + 1; j < this.ents.length; j++) {
@@ -232,7 +242,7 @@ export class Arena {
     // kills
     const venting = ventPhase(this.t) === 2;
     for (const p of alive) {
-      if (venting && Math.hypot(p.x - VENT.x, p.z - VENT.z) < VENT.r - 0.1) {
+      if (venting && Math.hypot(p.x - this.map.vent.x, p.z - this.map.vent.z) < VENT.r - 0.1) {
         p.alive = false; p.deadAt = this.t; p.killer = 'Scalding steam';
         this.broadcast({ t: 'ev', k: 'death', id: p.id, by: p.killer, x: r2(p.x), z: r2(p.z), score: this.score(p) });
         continue;
@@ -257,12 +267,12 @@ export class Arena {
     }
     this.nextPickup -= dt;
     if (this.nextPickup <= 0) {
-      if (this.picks.length < Math.min(2 + Math.floor(nAlive / 2), 8)) { const s = freeSpot(0.6); this.picks.push({ id: this.eid++, kind: Math.random() < 0.55 ? 0 : 1, x: s.x, z: s.z }); }
+      if (this.picks.length < Math.min(2 + Math.floor(nAlive / 2), 8)) { const s = freeSpot(0.6, this.map.obs); this.picks.push({ id: this.eid++, kind: Math.random() < 0.55 ? 0 : 1, x: s.x, z: s.z }); }
       this.nextPickup = 7 + Math.random() * 4;
     }
     this.nextSpill -= dt;
     if (this.nextSpill <= 0) {
-      if (this.spills.length < 3 + Math.floor(nAlive / 3)) { const r = rnd(1.0, 1.35), s = freeSpot(r); this.spills.push({ id: this.eid++, x: s.x, z: s.z, r: r * 0.9, age: 0 }); }
+      if (this.spills.length < 3 + Math.floor(nAlive / 3)) { const r = rnd(1.0, 1.35), s = freeSpot(r, this.map.obs); this.spills.push({ id: this.eid++, x: s.x, z: s.z, r: r * 0.9, age: 0 }); }
       this.nextSpill = rnd(13, 19) / Math.sqrt(Math.max(1, nAlive / 2));
     }
     for (const s of this.spills) s.age += dt; this.spills = this.spills.filter(s => s.age < SPILL_LIFE);
@@ -312,7 +322,7 @@ export class Arena {
 
   snapshot() {
     const s = {
-      t: 's', rn: this.round, ph: this.phase, tm: r2(this.t), fz: r2(this.fz),
+      t: 's', rn: this.round, mp: this.mapIdx, ph: this.phase, tm: r2(this.t), fz: r2(this.fz),
       p: [...this.players.values()].filter(p => !p.waiting).map(p => [p.id, r2(p.x), r2(p.z), r2(p.ry), p.alive ? 1 : 0, this.score(p), p.claims, r2(p.decoyCD)]),
       ca: this.cart ? 1 : 0,
       e: this.ents.map(e => [e.id, TYPES.indexOf(e.type), r2(e.x), r2(e.z), r2(e.ry), e.sleep > 0 ? 1 : 0, e.spawn > 0 ? 1 : 0, e.ch]),

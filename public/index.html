@@ -114,6 +114,18 @@
   .panel button.secondary { font-size: 13px; padding: 7px 14px; margin: 0; letter-spacing: 2px; }
   .panel .keys { font-size: 12px; }
   .panel .keys:empty { display: none; }
+  #lookCard { position: fixed; left: 24px; top: 50%; transform: translateY(-50%); width: 210px; text-align: center; z-index: 3; }
+  #lookCard .swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; justify-items: center; margin-bottom: 12px; }
+  #lookCard .sw { width: 30px; height: 30px; min-width: 0; padding: 0; border-radius: 50%; border: 3px solid rgba(255,241,214,.3); box-shadow: none; }
+  #lookCard .sw.on { border-color: #fff; transform: scale(1.15); }
+  #lookCard .hatrow { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 900; font-size: 13px; letter-spacing: 1px; }
+  #lookCard .hatrow button { font-size: 22px; line-height: 1; padding: 2px 12px 4px; letter-spacing: 0; box-shadow: none; border-radius: 12px; }
+  #lookBtn { display: none; position: fixed; left: 16px; bottom: 16px; width: 44px; height: 44px; padding: 0; font-size: 20px; letter-spacing: 0; border-radius: 50%; background: rgba(20,10,6,.7); box-shadow: none; border: 2px solid rgba(255,241,214,.35); color: var(--cream); z-index: 3; }
+  @media (max-width: 900px) { #lookCard { display: none; top: auto; bottom: 68px; left: 12px; transform: none; } #lookCard.open { display: block; } #lookBtn { display: block; } }
+  .maps { display: flex; gap: 6px; width: 100%; }
+  .panel .maps button { flex: 1; width: auto; font-size: 11px; letter-spacing: 1px; padding: 6px 2px; border-radius: 12px; background: rgba(255,241,214,.08); color: rgba(255,241,214,.75); box-shadow: none; border: 2px solid rgba(255,241,214,.22); }
+  .panel .maps button.on { border-color: var(--gold); background: rgba(255,189,94,.22); color: var(--gold); }
+  .panel .maps button:hover { transform: none; }
   .howto { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 8px; max-width: min(94vw, 640px); }
   .howto span { padding: 4px 10px; border-radius: 20px; background: rgba(12,5,3,.6); border: 1px solid rgba(255,241,214,.18); font-size: 12px; font-weight: 800; letter-spacing: 1px; color: rgba(255,241,214,.85); }
   .howto kbd { display: inline-block; padding: 0 5px; margin-right: 1px; border-radius: 4px; border: 1.5px solid rgba(255,241,214,.5); font: inherit; font-size: 11px; }
@@ -265,6 +277,7 @@
   <div class="bottom">
     <div class="panel">
       <p class="lead">Every office has one: the last pastry nobody dares to take.<br>Today it got tired of waiting.</p>
+      <div class="maps" id="mapPick"><button data-m="0">KITCHEN</button><button data-m="1">CONFERENCE</button><button data-m="2">ROOFTOP</button></div>
       <input id="nameInput" maxlength="12" placeholder="YOUR NAME" autocomplete="off" spellcheck="false">
       <button id="startBtn">PLAY</button>
       <button id="mpBtn" class="secondary">MULTIPLAYER ARENA</button>
@@ -281,6 +294,13 @@
     <div class="credit">Built by Carlos, Tommy &amp; Rasmus</div>
   </div>
 </div>
+
+<aside id="lookCard" class="lb look">
+  <h3 class="display">YOUR LOOK</h3>
+  <div class="swatches" id="swatches"></div>
+  <div class="hatrow"><button id="hatPrev" aria-label="Previous hat">&#8249;</button><span id="hatName">No hat</span><button id="hatNext" aria-label="Next hat">&#8250;</button></div>
+</aside>
+<button id="lookBtn" aria-label="Customise your character">&#128100;</button>
 
 <aside id="lbStart" class="lb">
   <h3 class="display">TOP UNCLAIMERS</h3>

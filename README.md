@@ -1,4 +1,4 @@
-# UNCLAIMED
+﻿# UNCLAIMED
 
 A tiny 3D survival game: the last pastry nobody dared to take is chasing you. Built with three.js, hosted on Cloudflare Pages, global highscores in Cloudflare KV.
 
@@ -71,3 +71,7 @@ second to each). For hundreds, shard into several rooms (`?room=`) rather than o
 - Scores are submitted by the browser, so a determined player can cheat. The API rejects implausible
   combinations of score, time and claims, and keeps the best score per name, which is enough for a dev day.
 - To reset the list: `npx wrangler kv key delete top --binding SCORES --remote`
+## Maps and characters
+
+- Three maps: **Office Kitchen**, **Conference Room** and **Rooftop Terrace**. Pick one for solo on the menu; the multiplayer arena rotates through them, one per round. Map data (obstacles, cart lane, steam vent) lives in `MAPS` in `public/main.js` and in `worker/src/index.js`. Keep both lists in sync.
+- Character customisation (shirt colour + hat) is stored in `localStorage` and sent to the arena on join, so other players see it.
