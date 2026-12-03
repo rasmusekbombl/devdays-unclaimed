@@ -893,7 +893,9 @@ function renderLook() {
 }
 $('hatPrev').onclick = () => { look[1] = (look[1] + HAT_NAMES.length - 1) % HAT_NAMES.length; saveLook(); };
 $('hatNext').onclick = () => { look[1] = (look[1] + 1) % HAT_NAMES.length; saveLook(); };
-$('lookBtn').onclick = () => $('lookCard').classList.toggle('open');
+function closePops() { for (const id of ['lbStart', 'lookCard']) $(id).classList.remove('open'); $('lbBtn').classList.remove('on'); $('lookBtn').classList.remove('on'); }
+for (const [btn, pop] of [['lbBtn', 'lbStart'], ['lookBtn', 'lookCard']]) $(btn).onclick = () => { const open = !$(pop).classList.contains('open'); closePops(); if (open) { $(pop).classList.add('open'); $(btn).classList.add('on'); if (pop === 'lbStart') loadBoard(); } };
+document.addEventListener('pointerdown', e => { if (!e.target.closest('.popcard, #dock')) closePops(); });
 renderLook();
 
 // ---------- Pastries ----------
@@ -1301,7 +1303,18 @@ $('shareBtn').onclick = async () => {
     sfx.share();
   } catch (e) { /* share cancelled */ }
 };
-function menuUI(on) { for (const id of ['lbStart', 'lookCard', 'lookBtn']) $(id).style.display = on ? '' : 'none'; }
+function menuUI(on) { for (const id of ['lbStart', 'lookCard', 'dock']) $(id).style.display = on ? '' : 'none'; if (!on) closePops(); else fitMenu(); }
+// the main menu always fits: if the content is taller than the screen, shrink it (CSS zoom keeps layout and centring correct)
+let menuZ = 1;
+function fitMenu() {
+  const inner = $('menuInner'), st = getComputedStyle($('start'));
+  const desktop = innerWidth > 900;
+  const avail = innerHeight - parseFloat(st.paddingTop) - parseFloat(st.paddingBottom);
+  const need = ($('menuHead').getBoundingClientRect().height + document.querySelector('#start .bottom').getBoundingClientRect().height) / menuZ + (desktop ? 26 : 14);
+  const z = Math.max(0.4, Math.min(1, avail / need));
+  if (Math.abs(z - menuZ) > 0.005) { menuZ = z; inner.style.zoom = z; inner.style.setProperty('--z', z); }
+}
+addEventListener('resize', fitMenu); setInterval(() => { if (state === 'menu') fitMenu(); }, 400); fitMenu();
 function markMap() { document.querySelectorAll('#mapPick button').forEach(b => b.classList.toggle('on', b.dataset.m === 'd' ? daily : !daily && +b.dataset.m === soloMap)); }
 document.querySelectorAll('#mapPick button').forEach(b => { b.onclick = () => {
   if (b.dataset.m === 'd') { daily = true; if (state === 'menu') { setMap(dailyDay % MAPS.length); resetWorld(Infinity); } lbTab = 'daily'; }
