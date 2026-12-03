@@ -22,27 +22,35 @@ const PLAYER_R = 0.4;
 const BASE_SPEED = 5;
 // Three arenas (the arena server rotates through them, one per round). Obstacle lists must match worker/src/index.js.
 const MAPS = [
-  { name: 'Office Kitchen', cartZ: 1.0, vent: { x: 6.2, z: -3.1 }, obs: [
-    { kind: 'table',   x: -4,   z: -2,   w: 3,   d: 1.6, h: 0.9 },
-    { kind: 'table',   x: 4.5,  z: 2.5,  w: 3,   d: 1.6, h: 0.9 },
-    { kind: 'machine', x: 7.8,  z: -4.8, w: 1.4, d: 1.4, h: 1.8 },
-    { kind: 'stool',   x: -7,   z: 4,    w: 1,   d: 1,   h: 0.55, c: 0xd2553f },
-    { kind: 'stool',   x: 0.5,  z: 4.8,  w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
-    { kind: 'stool',   x: 1,    z: -4.5, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 } ] },
-  { name: 'Conference Room', cartZ: -5.3, vent: { x: 6.0, z: -3.3 }, obs: [
-    { kind: 'conftable', x: -4.2, z: -1.8, w: 6.2, d: 1.9, h: 0.95 },
-    { kind: 'conftable', x: 4.6,  z: 2.3,  w: 6.2, d: 1.9, h: 0.95 },
-    { kind: 'urn',   x: 8.3,  z: -5.3, w: 1.2, d: 1.2, h: 1.5 },
-    { kind: 'plant', x: -8.5, z: -5.3, w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: -8.5, z: 5.4,  w: 1,   d: 1,   h: 1.6 },
-    { kind: 'plant', x: 8.6,  z: 5.4,  w: 1,   d: 1,   h: 1.6 } ] },
-  { name: 'Rooftop Terrace', cartZ: 0.9, vent: { x: 6.0, z: -2.9 }, obs: [
-    { kind: 'planter', x: -5.5, z: -3.4, w: 4,   d: 1,   h: 0.8 },
-    { kind: 'planter', x: 5.2,  z: 3.8,  w: 4,   d: 1,   h: 0.8 },
-    { kind: 'bench',   x: -3,   z: 5.3,  w: 3.2, d: 0.9, h: 0.5 },
-    { kind: 'grill',   x: 8.1,  z: -5.0, w: 1.8, d: 1.2, h: 1.1 },
-    { kind: 'patio',   x: -8.0, z: -1.6, w: 1.7, d: 1.7, h: 0.8 },
-    { kind: 'patio',   x: 2.8,  z: -4.9, w: 1.7, d: 1.7, h: 0.8 } ] },
+  // 1) galley kitchen: counter along the back wall, an island, a table, a row of stools, the coffee machine in the corner
+  { name: 'Office Kitchen', cartZ: 1.4, vent: { x: 7.3, z: -4.2 }, obs: [
+    { kind: 'table',   x: -7,   z: -6.2, w: 6,   d: 1.6, h: 0.9 },
+    { kind: 'machine', x: 9.3,  z: -6.3, w: 1.4, d: 1.4, h: 1.8 },
+    { kind: 'table',   x: -4.5, z: -1.2, w: 3.2, d: 1.6, h: 0.9 },
+    { kind: 'table',   x: 5.5,  z: 3.4,  w: 3,   d: 1.6, h: 0.9 },
+    { kind: 'stool',   x: -7.6, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0xd2553f },
+    { kind: 'stool',   x: -6.3, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0xe8b33a },
+    { kind: 'stool',   x: -5.0, z: -4.3, w: 1,   d: 1,   h: 0.55, c: 0x3a9ab5 },
+    { kind: 'stool',   x: 2.8,  z: -4.6, w: 1,   d: 1,   h: 0.55, c: 0xd2553f } ] },
+  // 2) boardroom: two long tables flank a wide central aisle, plants and the urn in the corners
+  { name: 'Conference Room', cartZ: -5.3, vent: { x: 7.6, z: -3.9 }, obs: [
+    { kind: 'conftable', x: -5.2, z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'conftable', x: 5.2,  z: 0,    w: 1.9, d: 6.2, h: 0.95, rot: true },
+    { kind: 'urn',   x: 9.4,  z: -6.4, w: 1.2, d: 1.2, h: 1.5 },
+    { kind: 'plant', x: -9.5, z: -6.5, w: 1,   d: 1,   h: 1.6 },
+    { kind: 'plant', x: -9.5, z: 6.5,  w: 1,   d: 1,   h: 1.6 },
+    { kind: 'plant', x: 9.5,  z: 6.5,  w: 1,   d: 1,   h: 1.6 } ] },
+  // 3) rooftop: four planters in a pinwheel around an open plaza, benches on the south edge, grill + patio tables in the corners
+  { name: 'Rooftop Terrace', cartZ: 0, vent: { x: 7.9, z: -3.3 }, obs: [
+    { kind: 'planter', x: -4.6, z: -3.6, w: 4,   d: 1,   h: 0.8 },
+    { kind: 'planter', x: 6.4,  z: -2.7, w: 1,   d: 3.6, h: 0.8, rot: true },
+    { kind: 'planter', x: 4.6,  z: 3.6,  w: 4,   d: 1,   h: 0.8 },
+    { kind: 'planter', x: -6.4, z: 2.7,  w: 1,   d: 3.6, h: 0.8, rot: true },
+    { kind: 'grill',   x: 9.1,  z: -6.4, w: 1.8, d: 1.2, h: 1.1 },
+    { kind: 'patio',   x: -9.15, z: -6.15, w: 1.7, d: 1.7, h: 0.8 },
+    { kind: 'patio',   x: 0.8,  z: -6.15, w: 1.7, d: 1.7, h: 0.8 },
+    { kind: 'bench',   x: 8.4,  z: 6.55, w: 3.2, d: 0.9, h: 0.5 },
+    { kind: 'bench',   x: -3.2, z: 6.55, w: 3.2, d: 0.9, h: 0.5 } ] },
 ];
 const OBSTACLES = []; // the active map's obstacles (+ the cleaning cart while it is out)
 // light + sky colours per map
@@ -323,6 +331,7 @@ function cup(x, y, z) {
 function leafy(x, y, z, r, color) { const m = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), M(color, 0.8)); m.position.set(x, y, z); m.scale.y = 0.85; return m; }
 function buildObstacle(o) {
   const g = new THREE.Group(); g.position.set(o.x, 0, o.z);
+  if (o.rot) { o = { ...o, w: o.d, d: o.w }; g.rotation.y = Math.PI / 2; } // w/d in MAPS are the footprint; build upright, then turn
   if (o.kind === 'table') {
     const base = new THREE.Mesh(new RoundedBoxGeometry(o.w - 0.3, o.h - 0.1, o.d - 0.3, 3, 0.05), M(0x6e4527, 0.75)); base.position.y = (o.h - 0.1) / 2;
     const top = new THREE.Mesh(new RoundedBoxGeometry(o.w, 0.1, o.d, 3, 0.04), M(0xd9ab70, 0.45)); top.position.y = o.h - 0.05;

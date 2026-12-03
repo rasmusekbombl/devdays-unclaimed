@@ -6,15 +6,16 @@
 const HALF_X = 10, HALF_Z = 7, PLAYER_R = 0.4;
 // Three arenas, played in rotation (one per round). Hinder lists must match MAPS in public/main.js.
 const MAPS = [
-  { name: 'Office Kitchen', cartZ: 1.0, vent: { x: 6.2, z: -3.1 }, obs: [
-    { x: -4, z: -2, w: 3, d: 1.6 }, { x: 4.5, z: 2.5, w: 3, d: 1.6 }, { x: 7.8, z: -4.8, w: 1.4, d: 1.4 },
-    { x: -7, z: 4, w: 1, d: 1 }, { x: 0.5, z: 4.8, w: 1, d: 1 }, { x: 1, z: -4.5, w: 1, d: 1 } ] },
-  { name: 'Conference Room', cartZ: -5.3, vent: { x: 6.0, z: -3.3 }, obs: [
-    { x: -4.2, z: -1.8, w: 6.2, d: 1.9 }, { x: 4.6, z: 2.3, w: 6.2, d: 1.9 }, { x: 8.3, z: -5.3, w: 1.2, d: 1.2 },
-    { x: -8.5, z: -5.3, w: 1, d: 1 }, { x: -8.5, z: 5.4, w: 1, d: 1 }, { x: 8.6, z: 5.4, w: 1, d: 1 } ] },
-  { name: 'Rooftop Terrace', cartZ: 0.9, vent: { x: 6.0, z: -2.9 }, obs: [
-    { x: -5.5, z: -3.4, w: 4, d: 1 }, { x: 5.2, z: 3.8, w: 4, d: 1 }, { x: -3, z: 5.3, w: 3.2, d: 0.9 },
-    { x: 8.1, z: -5.0, w: 1.8, d: 1.2 }, { x: -8.0, z: -1.6, w: 1.7, d: 1.7 }, { x: 2.8, z: -4.9, w: 1.7, d: 1.7 } ] },
+  { name: 'Office Kitchen', cartZ: 1.4, vent: { x: 7.3, z: -4.2 }, obs: [
+    { x: -7, z: -6.2, w: 6, d: 1.6 }, { x: 9.3, z: -6.3, w: 1.4, d: 1.4 }, { x: -4.5, z: -1.2, w: 3.2, d: 1.6 }, { x: 5.5, z: 3.4, w: 3, d: 1.6 },
+    { x: -7.6, z: -4.3, w: 1, d: 1 }, { x: -6.3, z: -4.3, w: 1, d: 1 }, { x: -5.0, z: -4.3, w: 1, d: 1 }, { x: 2.8, z: -4.6, w: 1, d: 1 } ] },
+  { name: 'Conference Room', cartZ: -5.3, vent: { x: 7.6, z: -3.9 }, obs: [
+    { x: -5.2, z: 0, w: 1.9, d: 6.2 }, { x: 5.2, z: 0, w: 1.9, d: 6.2 }, { x: 9.4, z: -6.4, w: 1.2, d: 1.2 },
+    { x: -9.5, z: -6.5, w: 1, d: 1 }, { x: -9.5, z: 6.5, w: 1, d: 1 }, { x: 9.5, z: 6.5, w: 1, d: 1 } ] },
+  { name: 'Rooftop Terrace', cartZ: 0, vent: { x: 7.9, z: -3.3 }, obs: [
+    { x: -4.6, z: -3.6, w: 4, d: 1 }, { x: 6.4, z: -2.7, w: 1, d: 3.6 }, { x: 4.6, z: 3.6, w: 4, d: 1 }, { x: -6.4, z: 2.7, w: 1, d: 3.6 },
+    { x: 9.1, z: -6.4, w: 1.8, d: 1.2 }, { x: -9.15, z: -6.15, w: 1.7, d: 1.7 }, { x: 0.8, z: -6.15, w: 1.7, d: 1.7 },
+    { x: 8.4, z: 6.55, w: 3.2, d: 0.9 }, { x: -3.2, z: 6.55, w: 3.2, d: 0.9 } ] },
 ];
 const TYPES = ['bun', 'wiener', 'kladd', 'princess', 'boss', 'megabun', 'semla'];
 // steam vent by the machine of each map (same formula in the client; position comes from the map)
