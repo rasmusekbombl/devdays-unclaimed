@@ -1293,7 +1293,13 @@ function movePlayer(dt) {
   if (onSpill && !wasSpill) { sfx.slip(); popup('SLIP!', player.position, 'warn'); if (!spillWarned) { spillWarned = true; say('Someone spilled their coffee. Of course.', 2.6); } }
   wasSpill = onSpill;
   if (onSpill && dashT <= 0) { svx += (mx * sp - svx) * Math.min(1, dt * 1.6); svz += (mz * sp - svz) * Math.min(1, dt * 1.6); } // no grip
-  else { svx = mx * sp; svz = mz * sp; }
+  else if (dashT > 0) { svx = mx * sp; svz = mz * sp; } // dash: instant
+  else { // run: quick ease in/out instead of snapping to full speed (stopping is a bit snappier than starting; turning around is fastest)
+    const tvx = mx * sp, tvz = mz * sp, turning = svx * tvx + svz * tvz < 0;
+    const k = 1 - Math.exp(-dt * (len > 0.05 ? (turning ? 34 : 15) : 24));
+    svx += (tvx - svx) * k; svz += (tvz - svz) * k;
+    if (len <= 0.05 && Math.hypot(svx, svz) < 0.25) svx = svz = 0;
+  }
   player.userData.moving = len > 0.05 || dashT > 0 || Math.hypot(svx, svz) > 0.8;
   player.position.x += svx * dt; player.position.z += svz * dt;
   if ((boost > 0 || dashT > 0) && (mx || mz)) { dustT -= dt; if (dustT <= 0) { dustT = 0.03; _v.set(-mx * 2 + rnd(-1, 1), rnd(0.5, 2), -mz * 2 + rnd(-1, 1)); emit(_p.set(player.position.x, 0.1, player.position.z), _v, dashT > 0 ? 0x6fe0ff : 0xffe2b0, 0.09, 0.5, 6, 1.6); } }
@@ -1527,10 +1533,13 @@ function animate(dt) {
   const pu = player.userData, moving = pu.moving && (state === 'play' || state === 'mp');
   let df = ((facing - player.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
   player.rotation.y += df * Math.min(1, dt * 16);
-  const sw = moving ? Math.sin(time * (boost > 0 ? 22 : 15)) : 0;
+  const spd = Math.hypot(svx, svz), run = moving ? Math.min(1, spd / 4) : 0;
+  player.userData.phase = (player.userData.phase || 0) + dt * (moving ? 7 + spd * (boost > 0 ? 1.6 : 1.9) : 0);
+  const sw = moving ? Math.sin(player.userData.phase) * (0.35 + 0.65 * run) : 0; // stride follows real speed
   pu.legs[0].rotation.x = sw * 0.9; pu.legs[1].rotation.x = -sw * 0.9;
   pu.arms[0].rotation.x = -sw * 0.8; pu.arms[1].rotation.x = sw * 0.3 - 0.5;
-  pu.torso.rotation.x = moving ? 0.18 : 0; pu.head.position.y = (moving ? Math.abs(sw) * 0.04 : Math.sin(time * 2) * 0.01);
+  pu.torso.rotation.x += ((moving ? 0.1 + 0.3 * run : 0) - pu.torso.rotation.x) * Math.min(1, dt * 12); pu.head.position.y = (moving ? Math.abs(sw) * 0.05 : Math.sin(time * 2) * 0.01);
+  pu.torso.rotation.z = Math.sin(player.userData.phase) * 0.06 * run; // a little sway
   // face: blinks, and gasps when a pastry is close
   pu.blink -= dt; pu.eyes.scale.y = pu.blink < 0 && pu.blink > -0.12 ? 0.1 : 1; if (pu.blink < -0.12) pu.blink = rnd(1.5, 4.5);
   const scared = state === 'play' && dangerLevel > 0.5; pu.smile.visible = !scared; pu.gasp.visible = scared; pu.brows.forEach((b, i) => { b.position.y = scared ? 0.14 : 0.115; b.rotation.z = (i ? -1 : 1) * (scared ? -0.3 : 0.12); });
