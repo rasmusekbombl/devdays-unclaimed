@@ -988,6 +988,14 @@ function makeEnemy(type) {
     const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.11 * lk, 10, 8), shoeM); shoe.scale.set(1, 0.6, 1.4); shoe.position.set(0, -lift + 0.04 * lk, 0.06 * lk);
     leg.add(lg, shoe); g.add(leg); legs.push(leg);
   }
+  if (mapIdx === 1) { // christmas party: everyone wears a santa hat
+    const top = { bun: 0.634 * R / 0.62, megabun: 0.634 * R / 0.62, wiener: 0.5, semla: 0.8, kladd: 0.9 }[type] ?? (0.24 * (R / 0.85) + R * 0.95), hs = 0.7 + R * 0.6;
+    const hat = new THREE.Group(); hat.position.set(0, top - 0.04 * hs, -0.04 * hs); hat.rotation.set(-0.22, 0, 0.3);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.3 * hs, 0.55 * hs, 16), M(0xd7263d, 0.7)); cone.position.y = 0.27 * hs;
+    const brim = new THREE.Mesh(new THREE.TorusGeometry(0.3 * hs, 0.07 * hs, 8, 20), M(0xffffff, 0.9)); brim.rotation.x = Math.PI / 2;
+    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.09 * hs, 10, 8), M(0xffffff, 0.9)); pom.position.set(0.1 * hs, 0.52 * hs, 0);
+    hat.add(cone, brim, pom); inner.add(hat);
+  }
   shadowify(g);
   const tag = new THREE.Sprite(tagUnclaimed); tag.scale.set(1.5, 0.45, 1); tag.position.y = R + 1.0 + lift; g.add(tag);
   const mats = []; g.traverse(o => { if (o.isMesh && o.material.emissive) mats.push(o.material); });
@@ -1005,7 +1013,15 @@ const coinTex = canvasTex(256, 256, (g, w, h) => {
 });
 function makePickup(kind) {
   const g = new THREE.Group(), floating = new THREE.Group(); g.add(floating);
-  if (kind === 'coffee') {
+  if (mapIdx === 1) { // christmas party: pickups are presents, colour-coded like their rings
+    const c1 = kind === 'coffee' ? 0xe0a02c : kind === 'shield' ? 0x4f8cff : 0x2fbf6a, c2 = kind === 'coffee' ? 0x7a3d1c : 0xffffff;
+    const box = new THREE.Mesh(new RoundedBoxGeometry(0.62, 0.5, 0.62, 3, 0.04), M(c1, 0.4)); box.position.y = -0.05;
+    const r1 = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.64), M(c2, 0.4)); r1.position.y = -0.05;
+    const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.52, 0.12), M(c2, 0.4)); r2.position.y = -0.05;
+    floating.add(box, r1, r2);
+    for (const sx of [-1, 1]) { const loop = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.035, 8, 14), M(c2, 0.4)); loop.position.set(sx * 0.1, 0.27, 0); loop.rotation.y = Math.PI / 2 + sx * 0.5; floating.add(loop); }
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), M(c2, 0.4)); knot.position.y = 0.23; floating.add(knot);
+  } else if (kind === 'coffee') {
     const c = cup(0, 0, 0); c.scale.setScalar(2.6); c.position.y = -0.1; floating.add(c);
     const s = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.02, 24), M(0xffffff, 0.3)); s.position.y = -0.1; floating.add(s);
   } else if (kind === 'shield') { // glowing blue shield badge
